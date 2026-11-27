@@ -6,7 +6,7 @@
 <title>01 · Prerequisites: C, Embedded &amp; CAN — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="The C, embedded and CAN bus knowledge you need before learning the AUTOSAR communication stack.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3bcbf73a4a">
+<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="01">
@@ -28,8 +28,8 @@
   <p class="lead">Before AUTOSAR makes sense, you need three things: solid embedded C, a feeling for how a microcontroller runs software, and a clear picture of how ECUs talk over a CAN bus. This chapter gives you exactly that — nothing more.</p>
   <div class="meta-row">
     <span class="meta"><span class="level-dot"></span><b>Beginner</b></span>
-    <span class="meta">⏱ <b>6–10 h</b> study</span>
-    <span class="meta">📚 Prereq: <b>basic programming</b></span>
+    <span class="meta"><b>6–10 h</b> study</span>
+    <span class="meta">Prereq: <b>basic programming</b></span>
   </div>
 </div>
 
@@ -102,10 +102,10 @@ void Com_RxIndication(PduIdType RxPduId, const PduInfoType *PduInfoPtr);</code><
 <p>An <strong>ECU</strong> (Electronic Control Unit) is a box containing a <strong>microcontroller</strong> (CPU + flash + RAM + peripherals such as CAN controllers, timers, ADCs), power supply, transceivers and I/O circuits. Software on it runs either from <strong>interrupts</strong> (triggered by hardware events) or from <strong>tasks</strong> scheduled by an RTOS.</p>
 
 <div class="card-grid">
-  <div class="card"><h4>⚡ Interrupt (ISR)</h4><p>Runs immediately when hardware signals an event (e.g. “CAN frame received”). Must be short. ComStack can work in interrupt or polling mode.</p></div>
-  <div class="card"><h4>🔁 Cyclic task</h4><p>The OS activates a task every N ms (e.g. 5 ms, 10 ms). BSW <em>main functions</em> like <code>Com_MainFunctionTx()</code> are called from such tasks.</p></div>
-  <div class="card"><h4>📦 Polling</h4><p>Instead of interrupts, a main function (e.g. <code>Can_MainFunction_Read()</code>) checks hardware flags periodically. Deterministic but adds latency.</p></div>
-  <div class="card"><h4>🧭 RTOS</h4><p>AUTOSAR OS (based on OSEK/VDX) provides tasks, events, alarms, resources, schedule tables and memory protection.</p></div>
+  <div class="card"><h4>Interrupt (ISR)</h4><p>Runs immediately when hardware signals an event (e.g. “CAN frame received”). Must be short. ComStack can work in interrupt or polling mode.</p></div>
+  <div class="card"><h4>Cyclic task</h4><p>The OS activates a task every N ms (e.g. 5 ms, 10 ms). BSW <em>main functions</em> like <code>Com_MainFunctionTx()</code> are called from such tasks.</p></div>
+  <div class="card"><h4>Polling</h4><p>Instead of interrupts, a main function (e.g. <code>Can_MainFunction_Read()</code>) checks hardware flags periodically. Deterministic but adds latency.</p></div>
+  <div class="card"><h4>RTOS</h4><p>AUTOSAR OS (based on OSEK/VDX) provides tasks, events, alarms, resources, schedule tables and memory protection.</p></div>
 </div>
 
 <div class="callout analogy"><div class="callout-title">Analogy — the main function as a mail clerk</div>
@@ -309,6 +309,6 @@ BA_ "GenMsgCycleTime" BO_ 256 10;               // sent every 10 ms</code></pre>
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3bcbf73a4a"></script>
+<script src="../../assets/js/main.js?v=3fef518f4e"></script>
 </body>
 </html>

@@ -6,7 +6,7 @@
 <title>07 · CAN Driver, CanIf &amp; CanTrcv — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="AUTOSAR Can driver, CAN Interface (CanIf) and CAN transceiver driver: hardware objects, controller modes, PDU modes, filtering and configuration.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3bcbf73a4a">
+<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="07">
@@ -28,8 +28,8 @@
   <p class="lead">The bottom of the CAN stack: how the Can driver handles mailboxes and controller states, how CanIf maps PDUs to hardware and filters what comes in, and how the transceiver driver controls sleep and wake-up.</p>
   <div class="meta-row">
     <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
-    <span class="meta">⏱ <b>8–10 h</b> study</span>
-    <span class="meta">📚 Prereq: <b>Chapters 01, 06</b></span>
+    <span class="meta"><b>8–10 h</b> study</span>
+    <span class="meta">Prereq: <b>Chapters 01, 06</b></span>
   </div>
 </div>
 
@@ -152,10 +152,10 @@ void           Can_MainFunction_Mode(void);    /* polls mode transitions, always
 <p>CanIf sits between the bus-independent upper layers and the hardware-specific drivers. It gives every upper layer a uniform view of all CAN controllers and transceivers of the ECU — even if they come from different drivers (e.g. on-chip CAN and an external SPI-CAN controller).</p>
 
 <div class="card-grid">
-  <div class="card"><h4>📤 Tx handling</h4><p>Maps Tx PDU → CAN ID, DLC, HTH; calls <code>Can_Write</code>; buffers when busy; routes TxConfirmation to the right upper layer.</p></div>
-  <div class="card"><h4>📥 Rx handling</h4><p>HRH → software filter → Rx PDU; DLC check; dispatches <code>&lt;Up&gt;_RxIndication</code> to PduR, CanTp, CanNm, CDD…</p></div>
-  <div class="card"><h4>🎛️ Mode control</h4><p>Controller modes (<code>CanIf_SetControllerMode</code>), transceiver modes, and per-channel PDU modes.</p></div>
-  <div class="card"><h4>⏰ Wake-up &amp; bus-off</h4><p>Wake-up checks/validation for EcuM; forwards bus-off to CanSM; Tx confirmation state for bus-off recovery.</p></div>
+  <div class="card"><h4>Tx handling</h4><p>Maps Tx PDU → CAN ID, DLC, HTH; calls <code>Can_Write</code>; buffers when busy; routes TxConfirmation to the right upper layer.</p></div>
+  <div class="card"><h4>Rx handling</h4><p>HRH → software filter → Rx PDU; DLC check; dispatches <code>&lt;Up&gt;_RxIndication</code> to PduR, CanTp, CanNm, CDD…</p></div>
+  <div class="card"><h4>Mode control</h4><p>Controller modes (<code>CanIf_SetControllerMode</code>), transceiver modes, and per-channel PDU modes.</p></div>
+  <div class="card"><h4>Wake-up &amp; bus-off</h4><p>Wake-up checks/validation for EcuM; forwards bus-off to CanSM; Tx confirmation state for bus-off recovery.</p></div>
 </div>
 
 <h3 id="canif-api">Key CanIf APIs</h3>
@@ -252,6 +252,6 @@ Std_ReturnType CanTrcv_ClearTrcvWufFlag(uint8 Transceiver);   /* selective wake-
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3bcbf73a4a"></script>
+<script src="../../assets/js/main.js?v=3fef518f4e"></script>
 </body>
 </html>

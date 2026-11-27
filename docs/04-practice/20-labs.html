@@ -6,7 +6,7 @@
 <title>20 · Hands-on Labs &amp; Interview Prep — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="Hands-on labs for signal packing, CanTp, CanNm simulation and a live NM monitor, capstone projects, a 16-week study plan and interview questions.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3bcbf73a4a">
+<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="20">
@@ -26,8 +26,8 @@
   <p class="lead">Reading is not enough — build small pieces of the stack yourself. Four labs with ready-to-run code, five capstone project ideas, a 16-week plan and the interview questions you should be able to answer at the end.</p>
   <div class="meta-row">
     <span class="meta"><span class="level-dot mid"></span><b>All levels</b></span>
-    <span class="meta">⏱ <b>20–40 h</b> practice</span>
-    <span class="meta">📁 Code in <b>labs/</b></span>
+    <span class="meta"><b>20–40 h</b> practice</span>
+    <span class="meta">Code in <b>labs/</b></span>
   </div>
 </div>
 
@@ -135,11 +135,11 @@ python nm_monitor.py --interface socketcan --channel vcan0  # then inject frames
 
 <h2 id="projects">6. Capstone project ideas</h2>
 <div class="card-grid">
-  <div class="card"><h4>🧱 Mini ComStack in C <span class="tag">advanced</span></h4><p>Implement simplified Can (SocketCAN backend), CanIf, PduR, Com with generated const config tables and the real API names. Test with vcan and python-can.</p></div>
-  <div class="card"><h4>🔌 NM node on hardware <span class="tag">advanced</span></h4><p>On an S32K/STM32 board or a Raspberry Pi + MCP2515, implement CanNm with a transceiver standby/sleep, and measure current in each state.</p></div>
-  <div class="card"><h4>⚙️ DBC → config generator <span class="tag">intermediate</span></h4><p>Python + cantools: generate COM-like signal tables (bit position, length, endianness, cycle) and a C header — a tiny “configuration tool”.</p></div>
-  <div class="card"><h4>🩺 UDS server <span class="tag">intermediate</span></h4><p>Use your Lab 2 CanTp (or the <code>can-isotp</code> package) to answer ReadDataByIdentifier, TesterPresent and DiagnosticSessionControl with S3 timeout.</p></div>
-  <div class="card"><h4>📈 Trace analyzer <span class="tag">beginner+</span></h4><p>Parse candump/ASC logs and report: cycle times per ID, missing frames, NM timeline, wake-up reasons (AW bit), last NM PDU → sleep time.</p></div>
+  <div class="card"><h4>Mini ComStack in C <span class="tag">advanced</span></h4><p>Implement simplified Can (SocketCAN backend), CanIf, PduR, Com with generated const config tables and the real API names. Test with vcan and python-can.</p></div>
+  <div class="card"><h4>NM node on hardware <span class="tag">advanced</span></h4><p>On an S32K/STM32 board or a Raspberry Pi + MCP2515, implement CanNm with a transceiver standby/sleep, and measure current in each state.</p></div>
+  <div class="card"><h4>DBC → config generator <span class="tag">intermediate</span></h4><p>Python + cantools: generate COM-like signal tables (bit position, length, endianness, cycle) and a C header — a tiny “configuration tool”.</p></div>
+  <div class="card"><h4>UDS server <span class="tag">intermediate</span></h4><p>Use your Lab 2 CanTp (or the <code>can-isotp</code> package) to answer ReadDataByIdentifier, TesterPresent and DiagnosticSessionControl with S3 timeout.</p></div>
+  <div class="card"><h4>Trace analyzer <span class="tag">beginner+</span></h4><p>Parse candump/ASC logs and report: cycle times per ID, missing frames, NM timeline, wake-up reasons (AW bit), last NM PDU → sleep time.</p></div>
 </div>
 
 <h2 id="plan">7. A 16-week study plan</h2>
@@ -209,6 +209,6 @@ python nm_monitor.py --interface socketcan --channel vcan0  # then inject frames
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3bcbf73a4a"></script>
+<script src="../../assets/js/main.js?v=3fef518f4e"></script>
 </body>
 </html>

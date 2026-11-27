@@ -427,20 +427,15 @@ body::before {
 }
 .callout > :last-child { margin-bottom: 0; }
 .callout-title { display: flex; align-items: center; gap: .5rem; font-weight: 700; font-size: .9rem; margin-bottom: .35rem; color: var(--primary-text); }
-.callout-title::before { font-size: 1rem; }
-.callout.note .callout-title::before { content: "\2139\FE0F"; }
+.callout-title::before { content: ""; flex: none; width: .5rem; height: .5rem; border-radius: 2px; background: currentColor; }
 .callout.tip { border-left-color: var(--accent); background: var(--accent-soft); }
 .callout.tip .callout-title { color: var(--accent); }
-.callout.tip .callout-title::before { content: "\1F4A1"; }
 .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
 .callout.warn .callout-title { color: var(--warn); }
-.callout.warn .callout-title::before { content: "\26A0\FE0F"; }
 .callout.pro { border-left-color: var(--purple); background: var(--purple-soft); }
 .callout.pro .callout-title { color: var(--purple); }
-.callout.pro .callout-title::before { content: "\1F3ED"; }
 .callout.analogy { border-left-color: var(--ok); background: var(--ok-soft); }
 .callout.analogy .callout-title { color: var(--ok); }
-.callout.analogy .callout-title::before { content: "\1F9E9"; }
 
 .objectives {
   margin: 0 0 2rem; padding: 1.25rem 1.4rem; border-radius: var(--radius);

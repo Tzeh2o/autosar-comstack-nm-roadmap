@@ -6,7 +6,7 @@
 <title>09 · COM Module — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="AUTOSAR COM: signal packing, transmission modes, transfer properties, minimum delay time, deadline monitoring, update bits, filters, signal groups and I-PDU groups.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3bcbf73a4a">
+<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="09">
@@ -27,8 +27,8 @@
   <p class="lead">COM is where signals meet PDUs. It packs and unpacks signals, decides when I-PDUs are transmitted, watches for missing frames, and switches whole groups of PDUs on and off. Most application-visible communication behaviour is COM configuration.</p>
   <div class="meta-row">
     <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
-    <span class="meta">⏱ <b>10–12 h</b> study</span>
-    <span class="meta">📚 Prereq: <b>Chapters 05, 06, 08</b></span>
+    <span class="meta"><b>10–12 h</b> study</span>
+    <span class="meta">Prereq: <b>Chapters 05, 06, 08</b></span>
   </div>
 </div>
 
@@ -46,10 +46,10 @@
 
 <h2 id="role">1. What COM does</h2>
 <div class="card-grid">
-  <div class="card"><h4>🧩 Packing</h4><p>Copies signal values into the I-PDU buffer at the configured bit position, with byte-order conversion and sign handling — and back on Rx.</p></div>
-  <div class="card"><h4>⏱️ Transmission control</h4><p>Decides when an I-PDU is sent: cyclically, on events, with repetitions, respecting a minimum delay time.</p></div>
-  <div class="card"><h4>🛡️ Monitoring</h4><p>Reception deadline monitoring (frame missing) and transmission deadline monitoring (confirmation missing), with notifications to the RTE.</p></div>
-  <div class="card"><h4>🔀 Signal gateway &amp; groups</h4><p>Routes signals between PDUs, handles consistent signal groups, and starts/stops I-PDU groups.</p></div>
+  <div class="card"><h4>Packing</h4><p>Copies signal values into the I-PDU buffer at the configured bit position, with byte-order conversion and sign handling — and back on Rx.</p></div>
+  <div class="card"><h4>Transmission control</h4><p>Decides when an I-PDU is sent: cyclically, on events, with repetitions, respecting a minimum delay time.</p></div>
+  <div class="card"><h4>Monitoring</h4><p>Reception deadline monitoring (frame missing) and transmission deadline monitoring (confirmation missing), with notifications to the RTE.</p></div>
+  <div class="card"><h4>Signal gateway &amp; groups</h4><p>Routes signals between PDUs, handles consistent signal groups, and starts/stops I-PDU groups.</p></div>
 </div>
 
 <h3 id="apis">Main APIs</h3>
@@ -261,6 +261,6 @@ Com_IpduGroupStop(ComConf_ComIPduGroup_CAN1_Rx);
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3bcbf73a4a"></script>
+<script src="../../assets/js/main.js?v=3fef518f4e"></script>
 </body>
 </html>
