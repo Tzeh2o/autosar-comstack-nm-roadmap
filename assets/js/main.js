@@ -38,6 +38,13 @@
       { n: '19', t: 'Debugging, Testing & Pitfalls', h: 'docs/04-practice/19-debugging.html' },
       { n: '20', t: 'Hands-on Labs & Interview Prep', h: 'docs/04-practice/20-labs.html' }
     ]},
+    { id: 'p5', title: 'Phase 5 · Senior Network Management', items: [
+      { n: '21', t: 'NM Architecture & Concept Design', h: 'docs/05-senior-nm/21-nm-architecture.html' },
+      { n: '22', t: 'NM Coordinator & Coordinated Shutdown', h: 'docs/05-senior-nm/22-nm-coordinator.html' },
+      { n: '23', t: 'NM Timing Analysis & Parameters', h: 'docs/05-senior-nm/23-nm-timing.html' },
+      { n: '24', t: 'Ethernet NM, TC10 & Advanced PN', h: 'docs/05-senior-nm/24-ethernet-pn.html' },
+      { n: '25', t: 'Robustness, Field Issues & Validation', h: 'docs/05-senior-nm/25-robustness-validation.html' }
+    ]},
     { id: 'ap', title: 'Appendix', items: [
       { n: 'A', t: 'Glossary', h: 'docs/appendix/glossary.html' },
       { n: 'B', t: 'Resources & Specifications', h: 'docs/appendix/resources.html' }

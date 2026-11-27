@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>21 · NM Architecture &amp; Concept Design — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Senior-level network management: deriving NM clusters from E/E architectures, vehicle power modes, wake-up and keep-awake reasons, quiescent-current budgets and writing the NM specification.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="21">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill senior">Chapter 21</span> Phase 5 · Senior Network Management</div>
+  <h1>NM Architecture &amp; Concept Design</h1>
+  <p class="lead">At senior level you stop configuring one node and start designing how a whole vehicle wakes, stays awake and sleeps. This chapter covers how the E/E architecture shapes NM, the vehicle power-mode concept, wake-up and keep-awake reasons, quiescent-current budgets, and writing an NM specification that suppliers can implement and test.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Senior</b></span>
+    <span class="meta">⏱ <b>8–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Phases 3–4</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Derive NM clusters and coordinators from an E/E architecture</li>
+    <li>Design vehicle power modes and map them to ComM, PNCs and NM</li>
+    <li>Define wake-up sources, wake-up reasons and keep-awake reasons</li>
+    <li>Build a quiescent-current and wake-up energy budget</li>
+    <li>Write testable NM requirements for suppliers</li>
+    <li>Review a supplier's NM configuration critically</li>
+  </ul>
+</div>
+
+<h2 id="role">1. What changes at senior level</h2>
+<p>Phases 1–4 taught you how one ECU's NM works. A senior engineer owns the behaviour of the <em>network</em>: dozens of ECUs from different suppliers, several buses, gateways and a battery that must survive weeks of parking. Most of the work is design, negotiation and analysis, not configuration.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Area</th><th>Mid-level engineer</th><th>Senior engineer</th></tr></thead>
+<tbody>
+<tr><td>Scope</td><td>NM configuration of one ECU</td><td>Vehicle-wide NM concept across all clusters</td></tr>
+<tr><td>Inputs</td><td>Uses the OEM NM specification</td><td>Writes or negotiates the NM specification</td></tr>
+<tr><td>Timing</td><td>Enters parameters from the spec</td><td>Derives parameters from requirements and analysis (Chapter 23)</td></tr>
+<tr><td>Problems</td><td>Debugs own ECU</td><td>Root-causes cross-ECU issues: battery drain, failed sleep, wake-up storms</td></tr>
+<tr><td>Validation</td><td>Executes test cases</td><td>Defines the validation strategy, test benches and KPIs (Chapter 25)</td></tr>
+<tr><td>Stakeholders</td><td>Own team</td><td>OEM network team, suppliers, energy management, safety and security teams</td></tr>
+</tbody></table></div>
+
+<h2 id="ee">2. E/E architecture shapes the NM topology</h2>
+<p>Classic <strong>domain architectures</strong> group ECUs by function (body, chassis, powertrain, infotainment), each domain on its own CAN bus, joined by a central gateway. Modern <strong>zonal architectures</strong> group ECUs by <em>location</em>: zone controllers collect the local CAN/LIN devices and connect to central computers over an Ethernet backbone. For NM this means:</p>
+<ul>
+  <li><strong>More coordinators, smaller clusters.</strong> Every zone controller coordinates its local CAN/LIN clusters; the central computer coordinates the backbone.</li>
+  <li><strong>Wake-up has to travel further.</strong> A wake-up from a door module crosses CAN → zone → Ethernet → central computer → other zones. Every hop adds latency (Chapter 23).</li>
+  <li><strong>Ethernet behaves differently.</strong> Links are point-to-point, switches must forward wake-ups, and partial networking works per link or port (Chapter 24).</li>
+  <li><strong>Partial networking becomes essential.</strong> With high-power central computers, waking everything for every remote function costs too much energy.</li>
+</ul>
+
+<figure class="figure" id="fig-21-1">
+<svg class="dg" viewBox="0 0 800 380" role="img" aria-label="Zonal E/E architecture with NM clusters and coordinators">
+  <rect class="svc" x="40" y="24" width="160" height="56" rx="8"/><text class="c b" x="120" y="47">Telematics (TCU)</text><text class="c xs" x="120" y="64">remote wake-up source</text>
+  <rect class="nm" x="320" y="24" width="160" height="56" rx="8"/><text class="c b" x="400" y="47">Central compute</text><text class="c xs" x="400" y="64">top-level NM coordinator</text>
+  <rect class="svc" x="600" y="24" width="160" height="56" rx="8"/><text class="c b" x="680" y="47">Infotainment</text><text class="c xs" x="680" y="64">UdpNm · PN member</text>
+  <g class="lnB"><path d="M200,52 H318"/><path d="M482,52 H598"/><path d="M400,80 V112 H100 V150"/><path d="M300,112 V150"/><path d="M500,112 V150"/><path d="M400,112 H700 V150"/></g>
+  <text class="c xs b" x="400" y="104" style="fill:var(--d-app-s)">Ethernet backbone · 100BASE-T1 / 1000BASE-T1 · UdpNm · TC10 sleep/wake</text>
+  <g class="nm"><rect x="20" y="150" width="160" height="50" rx="8"/><rect x="220" y="150" width="160" height="50" rx="8"/><rect x="420" y="150" width="160" height="50" rx="8"/><rect x="620" y="150" width="160" height="50" rx="8"/></g>
+  <g class="c"><text class="b" x="100" y="172">Zone front-left</text><text class="b" x="300" y="172">Zone front-right</text><text class="b" x="500" y="172">Zone rear-left</text><text class="b" x="700" y="172">Zone rear-right</text></g>
+  <g class="c xs"><text x="100" y="188">sub-coordinator</text><text x="300" y="188">sub-coordinator</text><text x="500" y="188">sub-coordinator</text><text x="700" y="188">sub-coordinator</text></g>
+  <g class="ln"><line x1="100" y1="200" x2="100" y2="230"/><line x1="300" y1="200" x2="300" y2="230"/><line x1="500" y1="200" x2="500" y2="230"/><line x1="700" y1="200" x2="700" y2="230"/></g>
+  <g class="lnA"><line x1="25" y1="230" x2="175" y2="230"/><line x1="225" y1="230" x2="375" y2="230"/><line x1="425" y1="230" x2="575" y2="230"/><line x1="625" y1="230" x2="775" y2="230"/></g>
+  <g class="ln"><line x1="62" y1="230" x2="62" y2="246"/><line x1="138" y1="230" x2="138" y2="246"/><line x1="262" y1="230" x2="262" y2="246"/><line x1="338" y1="230" x2="338" y2="246"/><line x1="462" y1="230" x2="462" y2="246"/><line x1="538" y1="230" x2="538" y2="246"/><line x1="662" y1="230" x2="662" y2="246"/><line x1="738" y1="230" x2="738" y2="246"/></g>
+  <g class="app"><rect x="27" y="246" width="70" height="30" rx="5"/><rect x="103" y="246" width="70" height="30" rx="5"/><rect x="227" y="246" width="70" height="30" rx="5"/><rect x="303" y="246" width="70" height="30" rx="5"/><rect x="427" y="246" width="70" height="30" rx="5"/><rect x="503" y="246" width="70" height="30" rx="5"/><rect x="627" y="246" width="70" height="30" rx="5"/><rect x="703" y="246" width="70" height="30" rx="5"/></g>
+  <g class="c xs b"><text x="62" y="265">Door FL</text><text x="138" y="265">Seat FL</text><text x="262" y="265">Light FR</text><text x="338" y="265">Radar FR</text><text x="462" y="265">Door RL</text><text x="538" y="265">BMS</text><text x="662" y="265">Charger</text><text x="738" y="265">Tailgate</text></g>
+  <g class="c xs"><text x="100" y="294">CAN FD · CanNm cluster Z1</text><text x="300" y="294">CAN FD · CanNm cluster Z2</text><text x="500" y="294">CAN FD · CanNm cluster Z3</text><text x="700" y="294">CAN FD · CanNm cluster Z4</text></g>
+  <text class="xs" x="20" y="328">• A zone controller coordinates its local CAN/LIN clusters (sub-coordinator); central compute coordinates the backbone (top level).</text>
+  <text class="xs" x="20" y="344">• A wake-up from Door FL travels: CAN Z1 → zone FL → Ethernet → central compute → other zones → their CAN clusters.</text>
+  <text class="xs" x="20" y="360">• Partial networking decides which zones and links wake: charging only needs zone rear-right, BMS (zone rear-left) and central compute.</text>
+</svg>
+<figcaption><b>Figure 21.1 — Zonal architecture and its NM topology.</b> Each colored bus is its own NM cluster. Coordinators form a hierarchy: the sleep decision of the whole vehicle is synchronized from the top-level coordinator down through the zones (Chapter 22).</figcaption>
+</figure>
+
+<h2 id="power-modes">3. Vehicle power modes</h2>
+<p>ComM and NM work per ECU and per bus, but the vehicle needs a single, agreed definition of its <strong>power modes</strong>. A central function (often in the body controller or central compute) owns this state machine and distributes it, usually as a signal. ECUs map each power mode to ComM user requests and PNC requests. Names differ between OEMs; the structure is similar:</p>
+
+<figure class="figure" id="fig-21-2">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Vehicle power-mode state machine and the networks awake in each mode">
+  <rect class="hw" x="20" y="120" width="150" height="60" rx="12"/><text class="c b" x="95" y="144">PARKED</text><text class="c xs" x="95" y="162">all buses asleep</text>
+  <rect class="cdd" x="310" y="20" width="180" height="56" rx="12"/><text class="c b" x="400" y="43">PARKED · REMOTE</text><text class="c xs" x="400" y="61">only charging / remote PNCs</text>
+  <rect class="ecua" x="310" y="120" width="180" height="60" rx="12"/><text class="c b" x="400" y="144">CONVENIENCE</text><text class="c xs" x="400" y="162">body + infotainment PNCs</text>
+  <rect class="nm" x="630" y="120" width="150" height="60" rx="12"/><text class="c b" x="705" y="144">DRIVING</text><text class="c xs" x="705" y="162">all networks FULL</text>
+  <rect class="rte" x="310" y="230" width="180" height="56" rx="12"/><text class="c b" x="400" y="253">POST-RUN</text><text class="c xs" x="400" y="271">releasing · NM shutdown</text>
+  <g class="ln">
+    <path d="M170,140 H308" marker-end="url(#arw)"/>
+    <path d="M490,140 H628" marker-end="url(#arw)"/>
+    <path d="M705,180 V258 H492" marker-end="url(#arw)"/>
+    <path d="M310,258 H95 V182" marker-end="url(#arw)"/>
+    <path d="M400,230 V182" marker-end="url(#arw)"/>
+    <path d="M95,120 V48 H308" marker-end="url(#arw)"/>
+    <path d="M308,66 H130 V118" marker-end="url(#arw)"/>
+    <path d="M310,170 H172" marker-end="url(#arw)"/>
+  </g>
+  <g class="xs"><text class="c" x="239" y="132">unlock / door handle</text><text class="c" x="559" y="132">start / ready</text><text class="e" x="698" y="220">stop / ignition off</text>
+  <text class="c" x="205" y="276">lock + after-run (users released)</text><text x="408" y="210">unlock again</text>
+  <text class="c" x="200" y="40">charge plug · telematics · RTC</text><text class="c" x="220" y="84">service done</text><text class="c" x="240" y="192">no-action timeout</text></g>
+</svg>
+<figcaption><b>Figure 21.2 — Vehicle power modes (example).</b> Each transition is a local event or a timer. The NM concept defines which ComM users and PNCs are requested in each mode, so that, for example, “charging while parked” wakes only the charging PNC and not the whole vehicle.</figcaption>
+</figure>
+
+<div class="callout pro"><div class="callout-title">In real projects</div>
+<p>Write the mapping as a table every supplier receives: power mode → required PNCs → required ComM channels → maximum time in that mode without a keep-awake reason. Many “ECU stays awake” disputes come from different readings of when a function may still request the network.</p></div>
+
+<h2 id="wakeup">4. Wake-up sources, wake-up reasons and keep-awake reasons</h2>
+<p>A robust concept separates three questions:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Concept</th><th>Question</th><th>Examples</th><th>Where it lives</th></tr></thead>
+<tbody>
+<tr><td><b>Wake-up source</b></td><td>What physically woke this ECU?</td><td>CAN WUP / WUF, door-handle pin, key-fob receiver, charge-plug detection, RTC timer, Ethernet link wake</td><td>EcuM wake-up sources, transceiver wake reason</td></tr>
+<tr><td><b>Wake-up reason</b></td><td>Why did the <em>vehicle</em> wake, as reported to others?</td><td>unlock request, charging start, remote climate, OTA update window, alarm</td><td>NM user data byte, set by the waking ECU</td></tr>
+<tr><td><b>Keep-awake reason</b></td><td>Why is a node <em>still</em> requesting the network?</td><td>diagnostics session, charging active, software download, user present</td><td>NM user data bit field, updated continuously</td></tr>
+</tbody></table></div>
+<p>Publishing wake-up and keep-awake reasons in the NM user data turns every trace into a self-explaining log. When a car fails to sleep, the trace shows which node keeps the bus up and why — without debugging every ECU.</p>
+<pre data-lang="c"><code>/* Illustrative OEM-style NM user data (bytes 2..7 of the NM PDU) */
+#define KA_DIAG          0x0001u   /* keep-awake reason bits */
+#define KA_CHARGING      0x0002u
+#define KA_REMOTE_HVAC   0x0004u
+#define KA_OTA_UPDATE    0x0008u
+
+void NmApp_UpdateUserData(uint8 wakeReason, uint16 keepAwake)
+{
+    uint8 ud[6] = { wakeReason,
+                    (uint8)(keepAwake &amp; 0xFFu), (uint8)(keepAwake &gt;&gt; 8),
+                    0u, 0u, 0u };
+    (void)Nm_SetUserData(NmConf_NmChannelConfig_CAN_Body, ud);   /* or a COM I-PDU mapped to NM user data */
+}</code></pre>
+
+<h2 id="budget">5. Quiescent-current and wake-up budgets</h2>
+<p>The battery budget is split between <strong>sleep current</strong> (all ECUs asleep) and <strong>wake-up energy</strong> (every time the network wakes). A typical target: the vehicle must still start after several weeks of parking.</p>
+<figure class="figure" id="fig-21-3">
+<svg class="dg" viewBox="0 0 800 330" role="img" aria-label="Quiescent current budget per ECU group as bar chart">
+  <g class="grid"><line x1="220" y1="26" x2="220" y2="236"/><line x1="306.7" y1="26" x2="306.7" y2="236"/><line x1="393.3" y1="26" x2="393.3" y2="236"/><line x1="480" y1="26" x2="480" y2="236"/><line x1="566.7" y1="26" x2="566.7" y2="236"/><line x1="653.3" y1="26" x2="653.3" y2="236"/><line x1="740" y1="26" x2="740" y2="236"/></g>
+  <g class="e s"><text x="210" y="49">Telematics (TCU)</text><text x="210" y="79">Body / zone controllers</text><text x="210" y="109">Central gateway</text><text x="210" y="139">Access / keyless</text><text x="210" y="169">Infotainment</text><text x="210" y="199">Chassis (ESP, EPB)</text><text x="210" y="229">Powertrain / BMS</text></g>
+  <rect class="app" x="220" y="36" width="390" height="18"/><rect class="ecua" x="220" y="66" width="173.3" height="18"/><rect class="hl" x="220" y="96" width="130" height="18"/><rect class="svc" x="220" y="126" width="104" height="18"/><rect class="rte" x="220" y="156" width="69.3" height="18"/><rect class="mcal" x="220" y="186" width="43.3" height="18"/><rect class="cdd" x="220" y="216" width="26" height="18"/>
+  <g class="xs b"><text x="616" y="49">4.5 mA (incl. periodic wake-ups)</text><text x="399" y="79">2.0 mA</text><text x="356" y="109">1.5 mA</text><text x="330" y="139">1.2 mA</text><text x="295" y="169">0.8 mA</text><text x="269" y="199">0.5 mA</text><text x="252" y="229">0.3 mA</text></g>
+  <path class="ln" d="M220,240 H742"/>
+  <g class="c xs"><text x="220" y="254">0</text><text x="306.7" y="254">1</text><text x="393.3" y="254">2</text><text x="480" y="254">3</text><text x="566.7" y="254">4</text><text x="653.3" y="254">5</text><text x="740" y="254">6 mA</text></g>
+  <text class="e s b" x="210" y="286">Vehicle total</text>
+  <rect class="app" x="220" y="274" width="146.25" height="18"/><rect class="ecua" x="366.25" y="274" width="65" height="18"/><rect class="hl" x="431.25" y="274" width="48.75" height="18"/><rect class="svc" x="480" y="274" width="39" height="18"/><rect class="rte" x="519" y="274" width="26" height="18"/><rect class="mcal" x="545" y="274" width="16.25" height="18"/><rect class="cdd" x="561.25" y="274" width="9.75" height="18"/>
+  <text class="xs b" x="578" y="287">10.8 mA</text>
+  <path class="lnR dash" d="M707.5,266 V300"/><text class="c xs b" x="707.5" y="262" style="fill:var(--d-mcal-s)">budget 15 mA</text>
+  <path class="ln" d="M220,300 H742"/>
+  <g class="c xs"><text x="220" y="314">0</text><text x="382.5" y="314">5</text><text x="545" y="314">10</text><text x="707.5" y="314">15 mA</text></g>
+  <text class="xs" x="20" y="22" style="fill:var(--d-muted)">Example values · rows share the top scale (0–6 mA), the total bar uses its own scale (0–16 mA)</text>
+</svg>
+<figcaption><b>Figure 21.3 — Example quiescent-current budget.</b> The telematics unit dominates because it wakes periodically to stay reachable. Budgets are agreed per ECU and verified on the bench (Chapter 25).</figcaption>
+</figure>
+
+<h3 id="budget-math">The arithmetic behind the budget</h3>
+<ul>
+  <li><strong>Parking time from sleep current:</strong> usable capacity ÷ (sleep current × 24 h). Example: 70 Ah battery, 30% usable before cranking fails = 21 Ah; at 15 mA → 21 000 mAh ÷ (15 mA × 24 h) ≈ <b>58 days</b>.</li>
+  <li><strong>Cost of one wake-up:</strong> a single wake-up keeps the cluster awake at least Repeat Message Time + NM-Timeout + Wait Bus-Sleep Time (≈ 5 s with 1.5 s / 2 s / 1.5 s). If the awake network draws 15 A, one wake-up costs 15 A × 5 s ≈ <b>21 mAh</b>.</li>
+  <li><strong>Wake-up storms dominate:</strong> 100 spurious wake-ups per day ≈ 2.1 Ah per day — six times more than the whole 15 mA sleep budget (0.36 Ah/day). Limiting and diagnosing wake-ups is often worth more than shaving microamps.</li>
+</ul>
+
+<h2 id="spec">6. Writing the NM specification</h2>
+<p>The NM specification is the contract between the OEM and every supplier. A good one is complete, measurable and testable. Typical contents:</p>
+<ul>
+  <li>Clusters, node IDs, NM CAN ID ranges / UDP ports, NM PDU layout (NID/CBV positions, user data layout).</li>
+  <li>All timing parameters with tolerances: cycle, offsets, NM-Timeout, Repeat Message, Wait Bus-Sleep, immediate transmissions.</li>
+  <li>Startup requirements: first NM PDU, first application frame, wake-up validation, behaviour at low voltage and during cranking.</li>
+  <li>Power-mode mapping, PNC assignment, wake-up and keep-awake reasons.</li>
+  <li>Error behaviour: bus-off, undervoltage, communication disable (UDS 0x28), resets during shutdown.</li>
+  <li>Diagnostics: DTCs, DIDs for NM state, wake-up history, counters.</li>
+  <li>Quiescent current and measurement conditions.</li>
+</ul>
+<div class="table-wrap"><table>
+<thead><tr><th>ID</th><th>Requirement (illustrative)</th><th>Why it is testable</th></tr></thead>
+<tbody>
+<tr><td><code>NM-REQ-010</code></td><td>After a local wake-up event the ECU shall transmit its first NM PDU within 100 ms and its first application frame within 150 ms.</td><td>Measured on a trace relative to the wake-up line edge</td></tr>
+<tr><td><code>NM-REQ-030</code></td><td>The ECU shall set the Active Wake-up bit in all NM PDUs it sends during a network-mode period entered through an active wake-up.</td><td>Checked bit by bit on the trace</td></tr>
+<tr><td><code>NM-REQ-040</code></td><td>The ECU shall report its wake-up reason in NM user data byte 2 using the enumeration of Table 7.</td><td>Decoded per wake-up scenario</td></tr>
+<tr><td><code>NM-REQ-050</code></td><td>60 s after Bus-Sleep, the ECU current shall not exceed 100 µA at 12.6 V and 25 °C.</td><td>Conditions and limit are explicit</td></tr>
+<tr><td><code>NM-REQ-060</code></td><td>In power mode PARKED the ECU shall not request the network for longer than 30 min without a keep-awake reason other than diagnostics.</td><td>Prevents unbounded drain; checked with a long-run test</td></tr>
+<tr><td><code>NM-REQ-070</code></td><td>The ECU shall store the last 10 wake-up events (source, timestamp, keep-awake reasons), readable via a diagnostic data identifier.</td><td>Read back after a scripted wake-up sequence</td></tr>
+</tbody></table></div>
+<div class="callout warn"><div class="callout-title">Avoid untestable wording</div>
+<p>“The ECU shall go to sleep as fast as possible” or “shall not keep the network awake unnecessarily” cannot be verified. Every requirement needs a condition, a measurable limit and a defined measurement point.</p></div>
+
+<h2 id="review">7. Reviewing a supplier's NM configuration</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Check</th><th>What can go wrong</th></tr></thead>
+<tbody>
+<tr><td>CanNm timers equal the cluster values and are multiples of the main-function period</td><td>Asynchronous shutdown, false timeouts in other ECUs</td></tr>
+<tr><td>NM Rx range routed to CanNm in CanIf; NM Tx ID = base + node ID</td><td>Node sleeps while others are awake; ID collisions</td></tr>
+<tr><td>Passive mode, immediate transmissions and AW bit as specified</td><td>Slow wake-up of the cluster; wrong wake-up attribution</td></tr>
+<tr><td>ComM users mapped to the right channels/PNCs; every request has a release path</td><td>Battery drain in rare branches (error handling, aborted functions)</td></tr>
+<tr><td>BswM rules: I-PDU groups only in FULL_COM, Rx deadline monitoring after first timeout</td><td>Transmission in Prepare Bus-Sleep; DTCs after every wake-up</td></tr>
+<tr><td>EcuM wake-up sources, validation timeouts, PN transceiver configuration</td><td>Lost or spurious wake-ups</td></tr>
+<tr><td>Behaviour during bus-off recovery vs NM-Timeout (Chapter 23)</td><td>Cluster sleeps while a node is recovering</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why does a zonal architecture usually have more NM coordinators than a domain architecture?</summary><div><p>Each zone controller connects several local CAN/LIN clusters to the Ethernet backbone and must synchronize their shutdown, so each zone becomes a (sub-)coordinator under a top-level coordinator.</p></div></details>
+  <details><summary>Why can reducing spurious wake-ups save more energy than reducing sleep current?</summary><div><p>Each wake-up keeps the whole cluster (or vehicle) awake for several seconds at amperes of current. A handful of wake-ups per hour can exceed the total daily sleep-current budget.</p></div></details>
+  <details><summary>What is the difference between a wake-up reason and a keep-awake reason?</summary><div><p>The wake-up reason explains why the network woke (sent once by the waking node). Keep-awake reasons explain why a node still requests the network (updated continuously) — they are the key evidence when a vehicle fails to sleep.</p></div></details>
+  <details><summary>Rewrite “The ECU shall wake up quickly” as a testable requirement.</summary><div><p>For example: “After a local wake-up event, the ECU shall transmit its first NM PDU within 100 ms, measured from the wake-up line edge to the start of frame on the bus, at 9–16 V.”</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>The E/E architecture defines clusters, coordinators and how far wake-ups travel.</li>
+    <li>A vehicle power-mode concept maps every mode to ComM users, PNCs and time limits.</li>
+    <li>Wake-up and keep-awake reasons in NM user data make sleep problems diagnosable.</li>
+    <li>Budget both sleep current and wake-up energy; wake-up storms often dominate.</li>
+    <li>The NM specification must be complete and testable — it is the contract with every supplier.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

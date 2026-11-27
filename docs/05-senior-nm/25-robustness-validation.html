@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>25 · Robustness, Field Issues &amp; Validation — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Senior-level NM robustness: failure modes, shutdown race conditions, battery-drain root-cause analysis, field diagnostics, security and safety aspects, validation strategy, test benches and design-review questions.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="25">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill senior">Chapter 25</span> Phase 5 · Senior Network Management</div>
+  <h1>Robustness, Field Issues &amp; Validation</h1>
+  <p class="lead">NM problems rarely show up on a clean bench. They appear in the field: after weeks of parking, at low battery voltage, when a wake-up arrives at exactly the wrong millisecond. This chapter covers how to anticipate failure modes, find the root cause of battery drain, make NM diagnosable, and build a validation strategy that catches these issues before customers do.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Senior</b></span>
+    <span class="meta">⏱ <b>8–12 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 19, 21–24</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Run a failure-mode analysis for network management</li>
+    <li>Identify and close shutdown race windows</li>
+    <li>Root-cause a battery-drain complaint systematically</li>
+    <li>Specify NM diagnostics and field KPIs</li>
+    <li>Assess NM security and safety impacts</li>
+    <li>Plan test levels, benches and long-run validation</li>
+  </ul>
+</div>
+
+<h2 id="fmea">1. Failure modes of network management</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Failure mode</th><th>Effect</th><th>Detection</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>NM PDUs lost or delayed (EMC, high bus load)</td><td>Cluster enters Prepare Bus-Sleep while a node still needs it</td><td>Timeouts and restarts in traces; Repeat Message bursts</td><td>NM-Timeout with loss margin; offsets; priority of NM IDs</td></tr>
+<tr><td>Node never releases (software path without release)</td><td>Vehicle never sleeps — battery drain</td><td>NM node ID and keep-awake reasons in trace; current measurement</td><td>Keep-awake time limits per power mode; code review of every request path</td></tr>
+<tr><td>Node sleeps early (wrong NM-Timeout, NM Rx not routed)</td><td>Others see timeouts; DTCs; functions fail</td><td>Node stops NM and application frames before others</td><td>Configuration review; cluster-wide parameter check</td></tr>
+<tr><td>Bus-off during Network Mode</td><td>Node silent for L1/L2 recovery; cluster may sleep</td><td>Bus-off counters, CanSM events</td><td>NM-Timeout &gt; recovery gap (Chapter 23); bus-off root cause</td></tr>
+<tr><td>Spurious wake-ups (EMC on wake lines, noisy bus)</td><td>Energy drain through many short wake-ups</td><td>Wake-up counters per source</td><td>Wake-up validation; filtering; rate limiting of wake-up sources</td></tr>
+<tr><td>Undervoltage / cranking during startup or shutdown</td><td>Resets in the middle of NM sequences, lost NM state</td><td>Reset reasons, voltage logs</td><td>Defined behaviour at low voltage; robust restart into a known NM state</td></tr>
+<tr><td>Babbling node (stuck transmitter)</td><td>Bus blocked; nothing can sleep or communicate</td><td>Bus load near 100 %, error frames</td><td>Transceiver timeout features, gateway isolation, diagnostics</td></tr>
+<tr><td>Selective wake-up fails (transceiver error, unsupported frame format)</td><td>ECU wakes on every frame or never wakes</td><td>PN error flags, transceiver status, wake-up counters</td><td>Fallback to normal wake-up with reporting; FD-tolerant transceivers</td></tr>
+<tr><td>Gateway or coordinator reset</td><td>Clusters restart or split; ping-pong wake-ups</td><td>Reset counters; NM restarts on several buses at once</td><td>Fast restart into coordinated state; avoid long gateway boot times</td></tr>
+</tbody></table></div>
+
+<h2 id="races">2. Race conditions at the edge of sleep</h2>
+<p>The shutdown sequence takes many steps across several modules. A wake-up event can arrive between any two of them. If no step handles it, the wake-up is lost: the ECU sleeps while the rest of the vehicle is awake, or it wakes and immediately goes back to sleep.</p>
+
+<figure class="figure" id="fig-25-1">
+<svg class="dg" viewBox="0 0 800 260" role="img" aria-label="Shutdown sequence steps with race windows for wake-up events">
+  <g><rect class="nm" x="14" y="40" width="100" height="50" rx="8"/><rect class="nm" x="126" y="40" width="100" height="50" rx="8"/><rect class="ecua" x="238" y="40" width="100" height="50" rx="8"/><rect class="ecua" x="350" y="40" width="100" height="50" rx="8"/><rect class="svc" x="462" y="40" width="100" height="50" rx="8"/><rect class="svc" x="574" y="40" width="100" height="50" rx="8"/><rect class="hw" x="686" y="40" width="100" height="50" rx="8"/></g>
+  <g class="c xs b"><text x="64" y="61">CanNm</text><text x="64" y="75">Bus-Sleep</text><text x="176" y="61">ComM</text><text x="176" y="75">NO_COM</text><text x="288" y="61">CanSM: PDUs</text><text x="288" y="75">offline, CC sleep</text><text x="400" y="61">CanTrcv</text><text x="400" y="75">standby / sleep</text><text x="512" y="61">BswM / EcuM</text><text x="512" y="75">go down</text><text x="624" y="61">EcuM enables</text><text x="624" y="75">wake-up sources</text><text x="736" y="61">MCU sleep</text><text x="736" y="75">or power off</text></g>
+  <g class="ln"><path d="M114,65 H124" marker-end="url(#arw)"/><path d="M226,65 H236" marker-end="url(#arw)"/><path d="M338,65 H348" marker-end="url(#arw)"/><path d="M450,65 H460" marker-end="url(#arw)"/><path d="M562,65 H572" marker-end="url(#arw)"/><path d="M674,65 H684" marker-end="url(#arw)"/></g>
+  <g class="lnR"><path d="M14,104 V112 H338 V104"/><path d="M350,104 V112 H674 V104"/><path d="M686,104 V112 H786 V104"/></g>
+  <g class="c xs b" style="fill:var(--d-mcal-s)"><text x="176" y="128">W1: NM PDU arrives</text><text x="512" y="128">W2: bus wake-up while no one listens</text><text x="736" y="128">W3: IRQ before sleep</text></g>
+  <g class="c xs"><text x="176" y="144">CanNm in Bus-Sleep reports a network start,</text><text x="176" y="158">but ComM/CanSM are mid-transition</text>
+  <text x="512" y="144">transceiver latched the wake-up, but EcuM</text><text x="512" y="158">has not enabled its sources yet</text>
+  <text x="736" y="144">wake interrupt fires just</text><text x="736" y="158">before the sleep instruction</text></g>
+  <text class="xs b" x="14" y="190">Mitigations</text>
+  <text class="xs" x="14" y="206">• ComM handles network-start indications in every state and re-requests FULL after the transition completes.</text>
+  <text class="xs" x="14" y="222">• Before sleeping, EcuM checks pending wake-up events and transceiver wake flags; a pending event aborts the sleep.</text>
+  <text class="xs" x="14" y="238">• Test with a wake-up injected at a sweep of delays (e.g. every 1 ms over the whole shutdown) — thousands of cycles, overnight.</text>
+</svg>
+<figcaption><b>Figure 25.1 — Race windows during shutdown.</b> Each window is a few milliseconds wide, so manual tests almost never hit it. Field fleets hit it every day. Only systematic delay sweeps find these bugs before production.</figcaption>
+</figure>
+
+<h2 id="drain">3. Root-causing battery drain</h2>
+<p>“The car did not start after two weeks” is the most expensive NM complaint. Work it like a decision tree, from vehicle level to ECU level:</p>
+
+<figure class="figure" id="fig-25-2">
+<svg class="dg" viewBox="0 0 800 400" role="img" aria-label="Decision tree for battery drain root cause analysis">
+  <rect class="mcal" x="290" y="14" width="220" height="40" rx="8"/><text class="c b" x="400" y="39">Sleep current above budget</text>
+  <rect class="n" x="290" y="80" width="220" height="44" rx="22"/><text class="c s b" x="400" y="98">Is the bus asleep</text><text class="c s b" x="400" y="114">(no frames at all)?</text>
+  <path class="ln" d="M400,54 V78" marker-end="url(#arw)"/>
+  <path class="ln" d="M290,102 H160 V146" marker-end="url(#arw)"/><text class="xs b" x="220" y="96">no</text>
+  <path class="ln" d="M510,102 H640 V146" marker-end="url(#arw)"/><text class="xs b" x="570" y="96">yes</text>
+  <rect class="nm" x="40" y="148" width="240" height="56" rx="8"/><text class="c s b" x="160" y="170">Who keeps it awake?</text><text class="c xs" x="160" y="186">NM PDUs: source node ID, AW bit,</text><text class="c xs" x="160" y="198">keep-awake reasons in user data</text>
+  <path class="ln" d="M160,204 V230" marker-end="url(#arw)"/>
+  <rect class="nm" x="40" y="232" width="240" height="78" rx="8"/><text class="c s b" x="160" y="252">On that ECU, check:</text><text class="c xs" x="160" y="268">ComM user requests · Dcm session</text><text class="c xs" x="160" y="282">BswM run requests · PN filter disabled</text><text class="c xs" x="160" y="296">coordinator holding a channel</text>
+  <rect class="n" x="520" y="148" width="240" height="44" rx="22"/><text class="c s b" x="640" y="166">Periodic current spikes</text><text class="c s b" x="640" y="182">(short wake-ups)?</text>
+  <path class="ln" d="M580,192 V230" marker-end="url(#arw)"/><text class="xs b" x="586" y="216">yes</text>
+  <path class="ln" d="M700,192 V230" marker-end="url(#arw)"/><text class="xs b" x="706" y="216">no</text>
+  <rect class="cdd" x="440" y="232" width="200" height="78" rx="8"/><text class="c s b" x="540" y="252">Wake-up storm</text><text class="c xs" x="540" y="268">wake-up source log per ECU</text><text class="c xs" x="540" y="282">RTC / telematics / spurious</text><text class="c xs" x="540" y="296">→ validate, filter, rate-limit</text>
+  <rect class="rte" x="650" y="232" width="140" height="78" rx="8"/><text class="c s b" x="720" y="252">ECU not in</text><text class="c s b" x="720" y="266">lowest power</text><text class="c xs" x="720" y="282">trcv STANDBY vs SLEEP,</text><text class="c xs" x="720" y="296">clocks, pull-ups, chips</text>
+  <text class="xs" x="40" y="340">Measurement tips: log vehicle current with µA resolution for 24–72 h · record the bus (or a wake-up trigger) in parallel ·</text>
+  <text class="xs" x="40" y="356">isolate ECUs one by one (fuse or shunt measurement) · read wake-up history and keep-awake counters from every ECU ·</text>
+  <text class="xs" x="40" y="372">reproduce with the same power mode sequence the customer used (lock, unlock, remote functions, charging).</text>
+</svg>
+<figcaption><b>Figure 25.2 — Battery-drain decision tree.</b> The first question separates “something keeps the network awake” from “the network sleeps but an ECU does not”. NM user data with keep-awake reasons (Chapter 21) answers the left branch in minutes instead of days.</figcaption>
+</figure>
+
+<h2 id="field">4. Making NM diagnosable in the field</h2>
+<ul>
+  <li><strong>Wake-up history:</strong> the last N wake-ups per ECU with source, timestamp, wake-up reason, duration awake and keep-awake reasons seen — readable via diagnostic data identifiers.</li>
+  <li><strong>Counters:</strong> wake-ups per source, failed wake-up validations, aborted coordinated shutdowns, bus-off events, PN fallbacks.</li>
+  <li><strong>DTCs</strong> for conditions that need workshop action, e.g. “network kept awake longer than allowed in PARKED”, transceiver PN failure.</li>
+  <li><strong>Fleet KPIs</strong> via telematics: wake-ups per day, average time from lock to Bus-Sleep, share of failed sleep attempts, sleep current estimate. Trends across software releases catch regressions early.</li>
+</ul>
+
+<h2 id="security">5. NM as an attack surface</h2>
+<p>NM PDUs are usually not authenticated: they must work before any keys or freshness values are synchronized, at wake-up and with minimal latency. An attacker with bus access can therefore influence sleep behaviour.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Attack</th><th>Effect</th><th>Mitigation</th></tr></thead>
+<tbody>
+<tr><td>Inject NM PDUs continuously (keep-awake)</td><td>Battery drained in days — a denial of service</td><td>Gateway firewall: no NM from the diagnostic connector or untrusted domains; maximum keep-awake time in parked modes</td></tr>
+<tr><td>Wake-up flooding</td><td>Energy drain through repeated wake-ups</td><td>Rate limiting of wake-up sources; intrusion detection with wake-up anomaly rules</td></tr>
+<tr><td>Spoof Repeat Message Request or CSR bits</td><td>Shutdown keeps restarting; coordinators confused</td><td>Gateway filtering of NM IDs per domain; plausibility checks on NM node IDs</td></tr>
+<tr><td>Force sleep (silence or bus-off attack)</td><td>Functions stop while needed</td><td>Safety-relevant ECUs keep their own availability rules; bus-off detection and IDS</td></tr>
+</tbody></table></div>
+<p>Cover these in the cybersecurity analysis (TARA according to ISO/SAE 21434): NM availability is an asset like any other.</p>
+
+<h2 id="safety">6. Safety interplay</h2>
+<ul>
+  <li>Functions with safety relevance (electric parking brake, post-crash functions, eCall, battery thermal monitoring) must stay available in the power modes where they are needed. Their ComM requests and power-mode mapping are safety requirements, not comfort settings.</li>
+  <li>NM must never put an ECU to sleep while it performs a safety reaction; safety ECUs often hold their own network request during such phases.</li>
+  <li>Sleep and wake-up behaviour at low voltage needs defined, safe states — undervoltage during cranking is a normal operating condition, not an exception.</li>
+</ul>
+
+<h2 id="validation">7. Validation strategy</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Level</th><th>What it proves</th><th>Typical tools</th></tr></thead>
+<tbody>
+<tr><td>Configuration review</td><td>Parameters match the NM specification and cluster-wide values</td><td>Scripts comparing ECUC/ARXML exports against the spec</td></tr>
+<tr><td>Software-in-the-loop</td><td>State machines, BswM rules and race handling with virtual time</td><td>Virtual ECUs, simulators like the Lab 3 model, fault injection</td></tr>
+<tr><td>ECU HIL with restbus</td><td>One ECU against the specification, including timing and current</td><td>CANoe/python-can restbus, programmable supply, relay matrix</td></tr>
+<tr><td>Network bench (all ECUs)</td><td>Cluster and vehicle behaviour, coordinators, PN, gateways</td><td>Full ECU set on a table bench, long-run automation</td></tr>
+<tr><td>Vehicle</td><td>Real power-mode sequences, wiring, temperature, parking duration</td><td>Data loggers, current clamps, fleet telemetry</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-25-3">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Architecture of an NM test bench">
+  <rect class="svc" x="20" y="20" width="200" height="76" rx="10"/><text class="c b" x="120" y="44">Automation PC</text><text class="c xs" x="120" y="62">test sequencer · CAPL / Python</text><text class="c xs" x="120" y="76">trace + current logging</text><text class="c xs" x="120" y="90">KPI reports</text>
+  <rect class="app" x="300" y="20" width="200" height="76" rx="10"/><text class="c b" x="400" y="44">Bus interfaces</text><text class="c xs" x="400" y="62">CAN FD · LIN · Ethernet</text><text class="c xs" x="400" y="76">restbus simulation</text><text class="c xs" x="400" y="90">NM node emulation</text>
+  <rect class="mcal" x="580" y="20" width="200" height="76" rx="10"/><text class="c b" x="680" y="44">Power supply</text><text class="c xs" x="680" y="62">programmable voltage profiles</text><text class="c xs" x="680" y="76">(cranking, undervoltage)</text><text class="c xs" x="680" y="90">µA … A current measurement</text>
+  <rect class="cdd" x="20" y="200" width="200" height="76" rx="10"/><text class="c b" x="120" y="224">Relay / fault matrix</text><text class="c xs" x="120" y="242">wake lines · bus open/short</text><text class="c xs" x="120" y="256">disturbance injection</text><text class="c xs" x="120" y="270">ECU power cut</text>
+  <rect class="nm" x="300" y="170" width="200" height="106" rx="10"/><text class="c b" x="400" y="194">Devices under test</text>
+  <g class="hw"><rect x="316" y="206" width="78" height="28" rx="5"/><rect x="406" y="206" width="78" height="28" rx="5"/><rect x="316" y="240" width="78" height="28" rx="5"/><rect x="406" y="240" width="78" height="28" rx="5"/></g>
+  <g class="c xs b"><text x="355" y="224">Gateway</text><text x="445" y="224">Zone ECU</text><text x="355" y="258">Body ECU</text><text x="445" y="258">TCU</text></g>
+  <rect class="hl" x="580" y="200" width="200" height="76" rx="10"/><text class="c b" x="680" y="224">Environment</text><text class="c xs" x="680" y="242">climate chamber (−40…85 °C)</text><text class="c xs" x="680" y="256">overnight / weekend runs</text><text class="c xs" x="680" y="270">parking simulation</text>
+  <g class="ln"><path d="M220,58 H298" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M400,96 V168" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M680,96 V130 H460 V168" marker-end="url(#arw)"/><path d="M120,96 V198" marker-end="url(#arw)"/><path d="M220,238 H298" marker-end="url(#arw)"/><path d="M578,238 H502" marker-end="url(#arw)"/><path d="M220,40 H250 V12 H680 V18" marker-end="url(#arw)"/></g>
+  <g class="xs"><text x="226" y="52">control</text><text x="408" y="140">bus</text><text x="566" y="126">supply + current</text><text x="128" y="150">wake / faults</text></g>
+</svg>
+<figcaption><b>Figure 25.3 — NM test bench.</b> The key ingredients are synchronized logging of bus traffic and current, controllable wake-up sources and faults, and automation that runs thousands of sleep/wake cycles unattended.</figcaption>
+</figure>
+
+<h3 id="matrix">Test matrix dimensions</h3>
+<ul>
+  <li><strong>Sequences:</strong> every power-mode transition, every wake-up source, every PNC, every combination that a customer can produce (lock during charging, unlock during shutdown…).</li>
+  <li><strong>Timing:</strong> wake-up injected at swept delays across the whole shutdown (Figure 25.1); NM parameters at their tolerance limits; slow and fast ECUs mixed.</li>
+  <li><strong>Electrical:</strong> 9–16 V, cranking profiles, undervoltage during startup and shutdown, temperature extremes.</li>
+  <li><strong>Faults:</strong> lost NM PDUs, bus-off, a node powered off, a gateway reset, PN transceiver failure, babbling node.</li>
+  <li><strong>Statistics:</strong> thousands of cycles per configuration; report failure rates, not just pass/fail of a single run.</li>
+  <li><strong>Long runs:</strong> multi-day parking with real wake-up sources (telematics, RTC) to measure average current and wake-up counts.</li>
+</ul>
+
+<h2 id="migration">8. Interoperability and migration</h2>
+<ul>
+  <li><strong>OSEK NM and AUTOSAR NM cannot share a cluster.</strong> Mixed fleets need a gateway that translates or separates them.</li>
+  <li><strong>Different AUTOSAR releases</strong> on one cluster usually interoperate at PDU level, but CBV bit usage (PN learning, PN shutdown) and coordinator synchronization must be agreed explicitly.</li>
+  <li><strong>OEM-specific extensions</strong> (user data layouts, wake-up reasons) belong in the NM specification with versioning, so new ECUs can coexist with old ones.</li>
+  <li><strong>Release migration</strong> (e.g. 4.2.2 → R20-11): re-validate coordinator, PN and BswM behaviour — API and parameter changes are easy to see; behaviour changes are not.</li>
+</ul>
+
+<h2 id="quiz">Design-review and interview questions</h2>
+<div class="quiz">
+  <details><summary>A customer's car drains its battery only when parked at home, never at work. How do you approach it?</summary><div><p>Look for a location-dependent wake-up source: home Wi-Fi or Bluetooth (infotainment/telematics), a charging station, a garage door remote, the key stored near the car (keyless polling). Log current and wake-up history over a night at home; read wake-up reasons and counters from TCU, access and body ECUs.</p></div></details>
+  <details><summary>Your test team reports “sleep works” after 20 manual cycles. Why is that not enough?</summary><div><p>Race windows are milliseconds wide and appear only in specific timings. You need automated delay sweeps and thousands of cycles across voltage and temperature, plus long-run parking tests, and you should report failure rates.</p></div></details>
+  <details><summary>Security asks you to authenticate NM PDUs with SecOC. What do you answer?</summary><div><p>Explain the trade-offs: NM must work at wake-up before freshness is synchronized and with minimal latency, and failed authentication would block sleep or wake-up (availability). Usually NM is protected by domain separation, gateway filtering, keep-awake limits and intrusion detection; if authentication is required, define behaviour for missing freshness at startup explicitly.</p></div></details>
+  <details><summary>How would you prove to an OEM that a new zonal architecture meets “first frame on any bus within 150 ms”?</summary><div><p>Build the latency chain per path (Chapter 23) with measured values for each ECU type, identify the worst path (most hops, slowest boot), then verify on a network bench with wake-ups from every source, reporting the distribution and worst case over many cycles.</p></div></details>
+  <details><summary>Two suppliers blame each other for an ECU that “sleeps too early”. What evidence settles it?</summary><div><p>A synchronized trace of NM PDUs (node IDs, CBV), the configured NM-Timeout of both ECUs compared with the cluster specification, and the time from the last NM PDU on the bus to each ECU's last frame. The ECU whose timing deviates from NM-Timeout + Wait Bus-Sleep is the one out of spec.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Analyse NM failure modes like any safety-relevant function: effect, detection, mitigation.</li>
+    <li>Shutdown race windows are tiny but hit daily in fleets; only systematic delay sweeps find them.</li>
+    <li>Battery drain is solved fastest with keep-awake reasons, wake-up histories and synchronized current/bus logs.</li>
+    <li>NM availability is a security and safety asset; protect it with architecture, limits and monitoring.</li>
+    <li>Validation needs automation, fault injection, statistics and long-run parking tests.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

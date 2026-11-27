@@ -674,6 +674,38 @@ pre[data-lang]::before {
 .ph3 { background: linear-gradient(135deg, #ec4899, #be185d); }
 .ph4 { background: linear-gradient(135deg, #f59e0b, #d97706); }
 .ph5 { background: linear-gradient(135deg, #64748b, #475569); }
+.ph6 { background: linear-gradient(135deg, #8b5cf6, #6d28d9); }
+
+/* Senior track badge in chapter heroes */
+.eyebrow .pill.senior { background: var(--purple); }
+
+/* NM timing calculator (chapter 23) */
+.calc { margin: 1.5rem 0 2rem; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.calc-head { padding: .9rem 1.2rem; background: var(--surface-2); border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: baseline; justify-content: space-between; }
+.calc-head h4 { margin: 0; text-transform: none; letter-spacing: 0; font-size: 1rem; color: var(--text); }
+.calc-head span { font-size: .8rem; color: var(--text-muted); }
+.calc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.calc-inputs, .calc-outputs { padding: 1rem 1.2rem; min-width: 0; }
+.calc-inputs { border-right: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem .9rem; align-content: start; }
+.calc-inputs label { display: flex; flex-direction: column; gap: .25rem; font-size: .76rem; font-weight: 600; color: var(--text-muted); }
+.calc-inputs input {
+  width: 100%; padding: .45rem .6rem; border-radius: 7px; border: 1px solid var(--border-strong);
+  background: var(--bg); color: var(--text); font: inherit; font-size: .9rem; font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.calc-inputs input:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+.calc-outputs dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .45rem 1rem; font-size: .86rem; }
+.calc-outputs dt { color: var(--text-muted); }
+.calc-outputs dd { margin: 0; text-align: right; font-family: var(--font-mono); font-weight: 600; font-variant-numeric: tabular-nums; }
+.calc-checks { list-style: none; margin: 1rem 0 0; padding: .8rem 0 0; border-top: 1px dashed var(--border-strong); display: grid; gap: .35rem; font-size: .84rem; }
+.calc-checks li { margin: 0; display: flex; gap: .5rem; align-items: flex-start; }
+.calc-checks .ok { color: var(--ok); font-weight: 700; }
+.calc-checks .bad { color: var(--danger); font-weight: 700; }
+.calc-checks .warn { color: var(--warn); font-weight: 700; }
+@media (max-width: 760px) {
+  .calc-body { grid-template-columns: minmax(0, 1fr); }
+  .calc-inputs { border-right: 0; border-bottom: 1px solid var(--border); }
+}
 .toc-chapters { list-style: none; margin: 0; padding: 0; }
 .toc-chapters > li { margin: 0; padding: 1rem 1.3rem; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: 44px 1fr; gap: .2rem .9rem; }
 .toc-chapters > li:last-child { border-bottom: 0; }

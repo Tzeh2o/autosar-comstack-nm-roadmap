@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>23 · NM Timing Analysis &amp; Parameters — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Deriving NM parameters from requirements: timer quantization, shutdown windows, wake-up latency chains, NM bus load, spurious wake-up cost, with an interactive NM timing calculator.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="23">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill senior">Chapter 23</span> Phase 5 · Senior Network Management</div>
+  <h1>NM Timing Analysis &amp; Parameter Engineering</h1>
+  <p class="lead">Juniors copy NM parameters from a spec; seniors derive them and can prove they meet the requirements. This chapter gives you the formulas for timer quantization, shutdown windows, wake-up latency, NM bus load and the energy cost of a wake-up — plus a calculator to try them on your own values.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Senior</b></span>
+    <span class="meta">⏱ <b>8–12 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 15, 16, 21</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Quantify timer uncertainty from main-function periods</li>
+    <li>Compute the shutdown window of a cluster</li>
+    <li>Build a wake-up latency budget across gateways</li>
+    <li>Calculate NM bus load, steady and at wake-up</li>
+    <li>Derive NM-Timeout with all its constraints</li>
+    <li>Justify every NM parameter in a design review</li>
+  </ul>
+</div>
+
+<h2 id="requirements">1. Start from requirements, not from defaults</h2>
+<p>NM parameters answer measurable vehicle requirements. Before choosing any number, collect them:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Requirement (example)</th><th>Constrains</th></tr></thead>
+<tbody>
+<tr><td>First application frame ≤ 150 ms after unlock</td><td>Immediate NM transmissions, startup sequence, validation, gateway hops</td></tr>
+<tr><td>Vehicle asleep ≤ 10 s after the last function ends</td><td>NM-Timeout, Wait Bus-Sleep Time, NmGlobalCoordinatorTime, after-run timers</td></tr>
+<tr><td>No false sleep while any node needs the bus, even with 2 lost NM PDUs</td><td>NM-Timeout &gt; 3 × cycle + jitter</td></tr>
+<tr><td>No false sleep during a node's bus-off recovery</td><td>NM-Timeout vs. CanSM recovery times</td></tr>
+<tr><td>NM bus load ≤ 2% steady, wake-up burst must not starve control frames</td><td>Cycle, offsets, bus-load reduction, immediate transmissions</td></tr>
+<tr><td>≤ N spurious wake-ups per day within the energy budget</td><td>Repeat Message Time + NM-Timeout + Wait Bus-Sleep (minimum awake time)</td></tr>
+</tbody></table></div>
+
+<h2 id="quantization">2. Timer quantization and jitter</h2>
+<p>Every NM, ComM and CanSM timer is a counter decremented in its main function with period <i>P</i>. An event that starts a timer happens <em>between</em> two ticks, so the real duration of a configured time <i>T</i> differs from <i>T</i> by up to one period — in which direction depends on whether the timer starts in the callback or in the next main function.</p>
+
+<figure class="figure" id="fig-23-1">
+<svg class="dg" viewBox="0 0 800 210" role="img" aria-label="Timer quantization: a 50 ms timer measured in 10 ms main function ticks">
+  <text class="s b" x="20" y="34">Main function</text><text class="xs" x="20" y="48">period P = 10 ms</text>
+  <path class="ln" d="M60,40 H780"/>
+  <g class="ln"><line x1="60" y1="32" x2="60" y2="48"/><line x1="120" y1="32" x2="120" y2="48"/><line x1="180" y1="32" x2="180" y2="48"/><line x1="240" y1="32" x2="240" y2="48"/><line x1="300" y1="32" x2="300" y2="48"/><line x1="360" y1="32" x2="360" y2="48"/><line x1="420" y1="32" x2="420" y2="48"/><line x1="480" y1="32" x2="480" y2="48"/><line x1="540" y1="32" x2="540" y2="48"/></g>
+  <g class="c xs"><text x="60" y="62">0</text><text x="120" y="62">10</text><text x="180" y="62">20</text><text x="240" y="62">30</text><text x="300" y="62">40</text><text x="360" y="62">50</text><text x="420" y="62">60</text><text x="480" y="62">70</text><text x="540" y="62">80 ms</text></g>
+  <path class="lnR" d="M95,22 V170"/><text class="xs b" x="100" y="20" style="fill:var(--d-mcal-s)">event at 5.8 ms</text>
+  <text class="s b" x="20" y="98">A</text><text class="xs" x="34" y="98">start in callback</text>
+  <rect class="hl" x="95" y="84" width="265" height="20"/><text class="c xs b" x="227" y="98">expires at the 5th tick → ≈ 44 ms</text>
+  <text class="s b" x="20" y="138">B</text><text class="xs" x="34" y="138">start in next MF</text>
+  <rect class="n" x="95" y="124" width="25" height="20"/><rect class="rte" x="120" y="124" width="300" height="20"/><text class="c xs b" x="270" y="138">5 ticks from 10 ms → ≈ 54 ms</text>
+  <text class="xs" x="440" y="98">T − P &lt; actual ≤ T</text><text class="xs" x="440" y="138">T &lt; actual ≤ T + P</text>
+  <text class="xs" x="20" y="176">Configured T = 50 ms = 5 ticks. The error is up to one period per timer; a chain of n timers (e.g. NM-Timeout then Wait Bus-Sleep)</text>
+  <text class="xs" x="20" y="192">accumulates up to n × P, plus task jitter and transmission delays of the NM PDUs themselves.</text>
+</svg>
+<figcaption><b>Figure 23.1 — Timer quantization.</b> Configure every time as an exact multiple of the main-function period, and add ±P per timer to every worst-case calculation. Tools round silently otherwise.</figcaption>
+</figure>
+
+<h2 id="shutdown">3. Shutdown windows</h2>
+<p>All shutdown times start from the <strong>last NM PDU on the bus</strong>, not from the moment a node releases the network. After releasing, a node in Normal Operation stops sending immediately, but its last NM PDU may have been sent up to one cycle earlier. A node released while still in Repeat Message keeps sending until Repeat Message Time ends.</p>
+
+<figure class="figure" id="fig-23-2">
+<svg class="dg" viewBox="0 0 800 260" role="img" aria-label="Shutdown window after the last release and minimum awake time after a spurious wake-up">
+  <text class="s b" x="10" y="40">(a) Last node releases</text><text class="xs" x="10" y="54">in Normal Operation</text>
+  <rect class="n" x="150" y="64" width="50" height="16" opacity=".8"/><text class="c xs" x="175" y="94">last PDU</text>
+  <path class="lnR" d="M200,26 V112"/><text class="xs b" x="205" y="24" style="fill:var(--d-mcal-s)">release</text>
+  <rect class="cdd" x="150" y="34" width="200" height="14"/><rect class="rte" x="350" y="34" width="150" height="14"/><text class="xs" x="506" y="45">best case: Bus-Sleep at +3.0 s</text>
+  <rect class="cdd" x="200" y="64" width="200" height="14"/><rect class="rte" x="400" y="64" width="150" height="14"/><text class="xs" x="556" y="75">worst case: +3.5 s</text>
+  <path class="ln" d="M500,104 H550" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="c xs b" x="525" y="120">window = one cycle</text>
+  <text class="s b" x="10" y="160">(b) Spurious wake-up,</text><text class="xs" x="10" y="174">nobody requests</text>
+  <path class="lnR" d="M200,140 V212"/><text class="xs b" x="205" y="138" style="fill:var(--d-mcal-s)">wake-up</text>
+  <rect class="hl" x="200" y="152" width="150" height="18"/><text class="c xs b" x="275" y="165">Repeat Message 1.5 s</text>
+  <rect class="cdd" x="350" y="152" width="200" height="18"/><text class="c xs b" x="450" y="165">NM-Timeout 2.0 s</text>
+  <rect class="rte" x="550" y="152" width="150" height="18"/><text class="c xs b" x="625" y="165">Wait Bus-Sleep 1.5 s</text>
+  <path class="ln" d="M200,190 H700" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="c xs b" x="450" y="206">≥ 5.0 s of full network operation per wake-up</text>
+  <path class="ln" d="M150,232 H790"/>
+  <g class="ln"><line x1="200" y1="228" x2="200" y2="236"/><line x1="300" y1="228" x2="300" y2="236"/><line x1="400" y1="228" x2="400" y2="236"/><line x1="500" y1="228" x2="500" y2="236"/><line x1="600" y1="228" x2="600" y2="236"/><line x1="700" y1="228" x2="700" y2="236"/></g>
+  <g class="c xs"><text x="200" y="250">0 s</text><text x="300" y="250">1</text><text x="400" y="250">2</text><text x="500" y="250">3</text><text x="600" y="250">4</text><text x="700" y="250">5 s</text></g>
+</svg>
+<figcaption><b>Figure 23.2 — Shutdown window and minimum awake time</b> (cycle 0.5 s, Repeat Message 1.5 s, NM-Timeout 2.0 s, Wait Bus-Sleep 1.5 s). (a) Bus-Sleep follows the release by NM-Timeout + Wait Bus-Sleep minus up to one cycle. (b) Even a wake-up nobody needs keeps the cluster awake for Repeat Message + NM-Timeout + Wait Bus-Sleep.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Quantity</th><th>Formula (± quantization)</th></tr></thead>
+<tbody>
+<tr><td>Bus-Sleep after the last release (node in Normal Operation)</td><td class="wrap"><code>T_to + T_wbs − T_cycle</code> … <code>T_to + T_wbs</code></td></tr>
+<tr><td>Bus-Sleep after the last release (node still in Repeat Message)</td><td class="wrap"><code>t_RMS_end + T_to + T_wbs</code></td></tr>
+<tr><td>Minimum awake time per wake-up</td><td class="wrap"><code>T_rm + T_to + T_wbs</code></td></tr>
+<tr><td>Coordinated vehicle shutdown</td><td class="wrap"><code>NmGlobalCoordinatorTime</code> after the coordinator starts, plus ComM/BswM after-run and EcuM shutdown</td></tr>
+</tbody></table></div>
+
+<h2 id="nm-timeout">4. Choosing NM-Timeout</h2>
+<p>NM-Timeout is the most important parameter because it trades robustness against sleep time. It must satisfy all of these at once:</p>
+<ul>
+  <li><strong>Loss tolerance:</strong> <code>T_to &gt; (k + 1) × T_cycle + jitter</code> to survive <i>k</i> consecutive lost or delayed NM PDUs (arbitration delays at high bus load, EMC). Typical <i>k</i> = 2–3.</li>
+  <li><strong>Bus-off tolerance:</strong> a node in slow bus-off recovery sends nothing for up to <code>CanSMBorTimeL2</code>. If <code>T_to</code> is shorter than that plus a cycle, the cluster may fall asleep while that node still needs it.</li>
+  <li><strong>Startup tolerance:</strong> nodes that boot slowly after a wake-up must send their first NM PDU before others' NM-Timeout expires (immediate transmissions help).</li>
+  <li><strong>Sleep-time requirement:</strong> <code>T_to + T_wbs</code> (plus coordination and after-run) must fit the “asleep within X s” requirement.</li>
+  <li><strong>Cluster-wide identity:</strong> every node on the cluster uses the same value; otherwise nodes enter Prepare Bus-Sleep at different times.</li>
+</ul>
+
+<h2 id="wake-latency">5. The wake-up latency chain</h2>
+<figure class="figure" id="fig-23-3">
+<svg class="dg" viewBox="0 0 800 270" role="img" aria-label="Wake-up latency budget as stacked bars, same bus and via one gateway hop">
+  <g class="grid"><line x1="200" y1="30" x2="200" y2="140"/><line x1="312" y1="30" x2="312" y2="140"/><line x1="424" y1="30" x2="424" y2="140"/><line x1="536" y1="30" x2="536" y2="140"/><line x1="648" y1="30" x2="648" y2="140"/><line x1="760" y1="30" x2="760" y2="140"/></g>
+  <text class="e s b" x="190" y="60">Same bus</text><text class="e xs" x="190" y="74">ECU boot → first frame</text>
+  <text class="e s b" x="190" y="112">Other bus</text><text class="e xs" x="190" y="126">via one gateway hop</text>
+  <g><rect class="hw" x="200" y="50" width="3" height="22"/><rect class="mcal" x="203" y="50" width="16.8" height="22"/><rect class="svc" x="219.8" y="50" width="67.2" height="22"/><rect class="ecua" x="287" y="50" width="84" height="22"/><rect class="cdd" x="371" y="50" width="56" height="22"/><rect class="nm" x="427" y="50" width="11.2" height="22"/><rect class="hl" x="438.2" y="50" width="56" height="22"/></g>
+  <g class="c xs b"><text x="211.4" y="65">2</text><text x="253.4" y="65">3</text><text x="329" y="65">4</text><text x="399" y="65">5</text><text x="466.2" y="65">7</text></g>
+  <text class="xs b" x="500" y="65">≈ 52 ms</text>
+  <g><rect class="hw" x="200" y="102" width="3" height="22"/><rect class="mcal" x="203" y="102" width="16.8" height="22"/><rect class="svc" x="219.8" y="102" width="67.2" height="22"/><rect class="ecua" x="287" y="102" width="84" height="22"/><rect class="cdd" x="371" y="102" width="56" height="22"/><rect class="nm" x="427" y="102" width="11.2" height="22"/><rect class="hl" x="438.2" y="102" width="56" height="22"/><rect class="app" x="494.2" y="102" width="196" height="22"/></g>
+  <g class="c xs b"><text x="211.4" y="117">2</text><text x="253.4" y="117">3</text><text x="329" y="117">4</text><text x="399" y="117">5</text><text x="466.2" y="117">7</text><text x="592.2" y="117">8 · gateway hop</text></g>
+  <text class="xs b" x="696" y="117">≈ 87 ms</text>
+  <path class="ln" d="M200,144 H762"/>
+  <g class="c xs"><text x="200" y="158">0</text><text x="312" y="158">20</text><text x="424" y="158">40</text><text x="536" y="158">60</text><text x="648" y="158">80</text><text x="760" y="158">100 ms</text></g>
+  <g class="xs">
+    <rect class="hw" x="30" y="178" width="10" height="10"/><text x="46" y="187">1 · transceiver detects wake-up, INH on (&lt; 1 ms)</text>
+    <rect class="mcal" x="30" y="196" width="10" height="10"/><text x="46" y="205">2 · voltage regulator ramp-up (≈ 3 ms)</text>
+    <rect class="svc" x="30" y="214" width="10" height="10"/><text x="46" y="223">3 · MCU reset, clock/PLL, startup code (≈ 12 ms)</text>
+    <rect class="ecua" x="30" y="232" width="10" height="10"/><text x="46" y="241">4 · EcuM/BSW init, OS start (≈ 15 ms)</text>
+    <rect class="cdd" x="420" y="178" width="10" height="10"/><text x="436" y="187">5 · wake-up validation: valid frame seen (≤ 10 ms)</text>
+    <rect class="nm" x="420" y="196" width="10" height="10"/><text x="436" y="205">6 · CanSM full com, NM starts (≈ 2 ms)</text>
+    <rect class="hl" x="420" y="214" width="10" height="10"/><text x="436" y="223">7 · BswM starts I-PDU groups, next cycle (≤ 10 ms)</text>
+    <rect class="app" x="420" y="232" width="10" height="10"/><text x="436" y="241">8 · forward wake-up, next bus boots (≈ 35 ms)</text>
+  </g>
+  <text class="xs" x="30" y="264" style="fill:var(--d-muted)">Example values to scale; measure your own hardware — steps 3–4 vary most between projects.</text>
+</svg>
+<figcaption><b>Figure 23.3 — Wake-up latency budget.</b> Each gateway hop repeats most of the chain on the next bus. In zonal architectures with two or three hops, the boot and init steps decide whether a 150 ms requirement is met.</figcaption>
+</figure>
+
+<h2 id="busload">6. NM bus load</h2>
+<ul>
+  <li>A classical CAN data frame with an 11-bit ID and 8 data bytes is <strong>111 bits</strong> including the interframe space; worst-case bit stuffing adds up to 24 bits (≈ 135 bits).</li>
+  <li><strong>Steady load:</strong> <code>senders × bits ÷ (T_cycle × bit rate)</code>. 20 nodes × 111 bits every 500 ms at 500 kbit/s ≈ <b>0.9%</b>. With bus-load reduction only ~2 nodes send: ≈ 0.09%.</li>
+  <li><strong>Wake-up burst:</strong> if every node does immediate transmissions with period <code>T_imm</code>, the load during the burst is <code>senders × bits ÷ (T_imm × bit rate)</code>. 20 nodes at 20 ms ≈ <b>22%</b> on top of application traffic starting up — use offsets and keep immediate transmissions to the nodes that really wake actively.</li>
+  <li><strong>Offsets</strong> (<code>CanNmMsgCycleOffset</code>) spread the NM PDUs of different nodes over the cycle, e.g. offset = node index × cycle ÷ number of nodes.</li>
+</ul>
+
+<h2 id="calculator">7. NM timing calculator</h2>
+<p>Enter your cluster's parameters. All values are in milliseconds unless stated otherwise; results update as you type.</p>
+<div class="calc" id="nm-calc">
+  <div class="calc-head"><h4>NM timing worksheet</h4><span>CanNm cluster · classical CAN 11-bit, 8-byte NM PDUs</span></div>
+  <div class="calc-body">
+    <div class="calc-inputs">
+      <label for="c-cycle">NM cycle time<input id="c-cycle" type="number" min="1" value="500"></label>
+      <label for="c-timeout">NM-Timeout<input id="c-timeout" type="number" min="1" value="2000"></label>
+      <label for="c-repeat">Repeat Message Time<input id="c-repeat" type="number" min="0" value="1500"></label>
+      <label for="c-wbs">Wait Bus-Sleep Time<input id="c-wbs" type="number" min="0" value="1500"></label>
+      <label for="c-mf">Main function period<input id="c-mf" type="number" min="1" value="10"></label>
+      <label for="c-nodes">Nodes sending NM PDUs<input id="c-nodes" type="number" min="1" value="20"></label>
+      <label for="c-baud">Bit rate (kbit/s)<input id="c-baud" type="number" min="10" value="500"></label>
+      <label for="c-immn">Immediate transmissions<input id="c-immn" type="number" min="0" value="5"></label>
+      <label for="c-immc">Immediate cycle time<input id="c-immc" type="number" min="1" value="20"></label>
+      <label for="c-bor">Bus-off L2 recovery time<input id="c-bor" type="number" min="0" value="1000"></label>
+      <label for="c-boot">Wake-up → first frame<input id="c-boot" type="number" min="0" value="52"></label>
+      <label for="c-hops">Gateway hops<input id="c-hops" type="number" min="0" value="1"></label>
+      <label for="c-hop">Latency per hop<input id="c-hop" type="number" min="0" value="35"></label>
+      <label for="c-amp">Network awake current (A)<input id="c-amp" type="number" min="0" step="0.5" value="15"></label>
+    </div>
+    <div class="calc-outputs">
+      <dl id="c-out"></dl>
+      <ul class="calc-checks" id="c-checks"></ul>
+    </div>
+  </div>
+</div>
+
+<h2 id="worksheet">8. Parameter worksheet</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Rule of thumb</th><th>Check against</th></tr></thead>
+<tbody>
+<tr><td><code>CanNmMsgCycleTime</code></td><td>200 ms – 1 s</td><td>Steady bus load; NM-Timeout ratio</td></tr>
+<tr><td><code>CanNmTimeoutTime</code></td><td>&gt; 3 × cycle + jitter (tolerates 2 lost PDUs)</td><td>Bus-off L2 + cycle; sleep-time requirement; identical cluster-wide</td></tr>
+<tr><td><code>CanNmRepeatMessageTime</code></td><td>≥ 2–3 cycles</td><td>Node detection needs; minimum awake time per wake-up</td></tr>
+<tr><td><code>CanNmWaitBusSleepTime</code></td><td>Long enough to finish Tx queues and gateway forwarding</td><td>Sleep-time requirement; identical cluster-wide</td></tr>
+<tr><td><code>CanNmImmediateNmTransmissions</code> / cycle</td><td>3–5 × 10–20 ms, only for actively waking nodes</td><td>Burst load; wake-up latency requirement</td></tr>
+<tr><td><code>CanNmMsgCycleOffset</code></td><td>Node index × cycle ÷ nodes</td><td>No synchronized NM bursts</td></tr>
+<tr><td><code>CanNmRemoteSleepIndTime</code></td><td>&gt; cycle of slowest sender + jitter</td><td>False indications in coordinators</td></tr>
+<tr><td><code>ComMTMinFullComModeDuration</code></td><td>Covers application start-up after wake-up</td><td>Premature release; minimum awake time</td></tr>
+<tr><td>EcuM validation timeout</td><td>&gt; time until the first frame from another node</td><td>Rejected real wake-ups; spurious wake-up handling</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Cycle 500 ms, NM-Timeout 1200 ms. How many consecutive lost NM PDUs from the only remaining requester can the cluster survive?</summary><div><p>Only one: the timer restarts at each received PDU, and two consecutive losses leave 1.5 s of silence, which exceeds 1.2 s. The cluster would enter Prepare Bus-Sleep while the node still needs the bus.</p></div></details>
+  <details><summary>Why can a spurious wake-up never cost less than Repeat Message + NM-Timeout + Wait Bus-Sleep?</summary><div><p>Every node entering Network Mode stays in Repeat Message for at least Repeat Message Time and sends NM PDUs; only after the last of those PDUs does the NM-Timeout start, followed by Wait Bus-Sleep.</p></div></details>
+  <details><summary>A zonal vehicle needs the first frame on a remote bus within 150 ms; boot-to-first-frame is 60 ms and each hop adds 40 ms. How many hops fit?</summary><div><p>60 + n × 40 ≤ 150 → n ≤ 2.25, so at most two hops. A third hop requires faster startup (e.g. early CAN start, pre-initialized PDU groups) or a different wake-up path.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Every timer has ±one main-function period of uncertainty; chains of timers add up.</li>
+    <li>Sleep timing starts at the last NM PDU on the bus, not at the release.</li>
+    <li>NM-Timeout balances loss tolerance, bus-off recovery, startup and sleep-time requirements.</li>
+    <li>Each wake-up costs at least Repeat Message + NM-Timeout + Wait Bus-Sleep of full network operation.</li>
+    <li>Wake-up latency is a chain; gateway hops multiply it.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script>
+(function () {
+  'use strict';
+  var ids = ['cycle', 'timeout', 'repeat', 'wbs', 'mf', 'nodes', 'baud', 'immn', 'immc', 'bor', 'boot', 'hops', 'hop', 'amp'];
+  var el = {};
+  ids.forEach(function (k) { el[k] = document.getElementById('c-' + k); });
+  var out = document.getElementById('c-out'), checks = document.getElementById('c-checks');
+  if (!out) return;
+  var BITS = 111, BITS_WC = 135;
+
+  function v(k) { var x = parseFloat(el[k].value); return isFinite(x) ? x : 0; }
+  function s(ms) { return (ms / 1000).toFixed(2) + ' s'; }
+  function pct(x) { return (x * 100).toFixed(x < 0.01 ? 3 : 2) + ' %'; }
+  function row(label, value) {
+    var dt = document.createElement('dt'); dt.textContent = label;
+    var dd = document.createElement('dd'); dd.textContent = value;
+    out.appendChild(dt); out.appendChild(dd);
+  }
+  function check(level, text) {
+    var li = document.createElement('li');
+    var b = document.createElement('span');
+    b.className = level; b.textContent = level === 'ok' ? '✓' : level === 'warn' ? '!' : '✗';
+    var t = document.createElement('span'); t.textContent = text;
+    li.appendChild(b); li.appendChild(t); checks.appendChild(li);
+  }
+
+  function update() {
+    var cyc = v('cycle'), to = v('timeout'), rm = v('repeat'), wbs = v('wbs'), mf = Math.max(v('mf'), 1);
+    var nodes = Math.max(v('nodes'), 1), bps = Math.max(v('baud'), 1) * 1000;
+    var immn = v('immn'), immc = Math.max(v('immc'), 1), bor = v('bor');
+    var boot = v('boot'), hops = v('hops'), hop = v('hop'), amp = v('amp');
+    out.innerHTML = ''; checks.innerHTML = '';
+
+    var sleepMin = to + wbs - cyc - 2 * mf, sleepMax = to + wbs + 2 * mf;
+    var awakeMin = rm + to + wbs;
+    var steady = nodes * BITS / (cyc / 1000 * bps), steadyWc = nodes * BITS_WC / (cyc / 1000 * bps);
+    var burst = immn > 0 ? nodes * BITS / (immc / 1000 * bps) : 0;
+    var latency = boot + hops * hop;
+    var mAh = amp * 1000 * (awakeMin / 1000) / 3600;
+
+    row('Bus-Sleep after last release', s(Math.max(sleepMin, 0)) + ' … ' + s(sleepMax));
+    row('Minimum awake time per wake-up', s(awakeMin));
+    row('Energy per spurious wake-up', mAh.toFixed(1) + ' mAh');
+    row('NM-Timeout / cycle ratio', (to / cyc).toFixed(2));
+    var lost = Math.max(Math.ceil(to / cyc) - 2, 0);          /* silence after k losses = (k+1) x cycle < NM-Timeout */
+    row('Lost NM PDUs tolerated', String(lost));
+    row('NM bus load, steady', pct(steady) + ' (≤ ' + pct(steadyWc) + ')');
+    row('NM bus load, wake-up burst', immn > 0 ? pct(burst) : 'no immediate Tx');
+    row('Wake-up latency to farthest bus', latency.toFixed(0) + ' ms');
+
+    var notMultiple = ['cycle', 'timeout', 'repeat', 'wbs', 'immc'].filter(function (k) { return v(k) % mf !== 0; });
+    if (notMultiple.length) check('bad', 'Not a multiple of the main-function period: ' + notMultiple.join(', ') + ' — tools will round these.');
+    else check('ok', 'All times are multiples of the main-function period.');
+    if (to < cyc) check('bad', 'NM-Timeout is shorter than the cycle: the cluster can fall asleep between two NM PDUs.');
+    else if (to < 2 * cyc) check('warn', 'NM-Timeout < 2 × cycle: a single lost NM PDU can trigger Prepare Bus-Sleep.');
+    else check('ok', 'NM-Timeout tolerates ' + lost + ' consecutive lost NM PDU(s) from the last requester.');
+    if (to <= bor + cyc) check('warn', 'NM-Timeout ≤ bus-off L2 recovery + cycle: a node in slow bus-off recovery may let the cluster sleep.');
+    else check('ok', 'NM-Timeout covers a slow bus-off recovery of one node.');
+    if (rm < 2 * cyc) check('warn', 'Repeat Message Time < 2 cycles: other nodes may not see this node during startup.');
+    else check('ok', 'Repeat Message Time covers at least two NM cycles.');
+    if (immn > 0 && immn * immc >= rm) check('warn', 'Immediate transmissions last longer than Repeat Message Time.');
+    if (burst >= 1) check('bad', 'Wake-up burst exceeds 100 % bus load — NM PDUs will queue and delay control frames.');
+    else if (burst >= 0.5) check('warn', 'Wake-up burst above 50 % bus load — use offsets or fewer immediate transmissions.');
+    else if (immn > 0) check('ok', 'Wake-up burst load is moderate.');
+    if (steady > 0.02) check('warn', 'Steady NM load above 2 % — consider bus-load reduction or a longer cycle.');
+    else check('ok', 'Steady NM load is low.');
+  }
+  ids.forEach(function (k) { el[k].addEventListener('input', update); });
+  update();
+})();
+</script>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

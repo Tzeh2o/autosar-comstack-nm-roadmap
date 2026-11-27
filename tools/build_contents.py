@@ -16,7 +16,8 @@ PHASES = [
     ("01-foundations", "1", "ph1", "Foundations", "C, CAN, AUTOSAR architecture, SWC/RTE, BSW, CDD and methodology", "Weeks 1–3"),
     ("02-comstack", "2", "ph2", "Communication Stack", "Can, CanIf, PduR, COM, CanTp, LIN/FlexRay/Ethernet and advanced modules", "Weeks 4–9"),
     ("03-network-management", "3", "ph3", "Network Management", "EcuM, BswM, ComM, Nm, CanNm, CanSM, wake-up and partial networking", "Weeks 10–13"),
-    ("04-practice", "4", "ph4", "Practice", "Configuration workflow, debugging, labs, projects and interview prep", "Weeks 14–16+"),
+    ("04-practice", "4", "ph4", "Practice", "Configuration workflow, debugging, labs, projects and interview prep", "Weeks 14–16"),
+    ("05-senior-nm", "5", "ph6", "Senior Network Management", "NM architecture and concept design, coordinators, timing analysis, Ethernet/TC10 and system-level PN, robustness and validation", "Weeks 17–22"),
     ("appendix", "A", "ph5", "Appendix", "Glossary, specifications, standards, books and tools", "Reference"),
 ]
 SKIP_SECTIONS = {"quiz"}

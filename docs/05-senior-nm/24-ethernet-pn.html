@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>24 · Ethernet NM, TC10 &amp; Advanced PN — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Senior-level Ethernet network management and partial networking: UdpNm, EthSM, OPEN Alliance TC10 sleep/wake-up, switch port groups, PNC gateways with ERA/EIRA, synchronized PNC shutdown and PN learning.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="24">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill senior">Chapter 24</span> Phase 5 · Senior Network Management</div>
+  <h1>Ethernet NM, TC10 &amp; Advanced Partial Networking</h1>
+  <p class="lead">On the Ethernet backbone, NM no longer rides on a shared wire: links are point-to-point, switches sit in between, and a link must be trained before anything can be sent. Partial networking becomes a system-wide topic spanning gateways, switches and several bus types.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Senior</b></span>
+    <span class="meta">⏱ <b>8–12 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 11, 17, 21–23</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain what changes for NM on Automotive Ethernet</li>
+    <li>Describe UdpNm, EthSM and their startup dependencies</li>
+    <li>Walk through TC10 sleep and wake-up across a switch</li>
+    <li>Design PNC gateways with ERA and EIRA</li>
+    <li>Explain synchronized PNC shutdown and PN learning</li>
+    <li>Review a vehicle-wide partial networking concept</li>
+  </ul>
+</div>
+
+<h2 id="ethernet">1. What changes on Ethernet</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Aspect</th><th>CAN</th><th>Automotive Ethernet</th></tr></thead>
+<tbody>
+<tr><td>Topology</td><td>Shared bus: every node hears every frame</td><td>Point-to-point links joined by switches</td></tr>
+<tr><td>Wake-up</td><td>Any frame wakes all transceivers (or selective WUF)</td><td>A wake-up must be signalled per link and forwarded by switches</td></tr>
+<tr><td>Ready to send</td><td>Immediately after controller start</td><td>After PHY link-up (training) and, for UDP, after IP address assignment</td></tr>
+<tr><td>NM messages</td><td>CanNm PDUs on a CAN ID range</td><td>UdpNm PDUs via SoAd/TcpIp, usually UDP multicast in the cluster's VLAN</td></tr>
+<tr><td>Partial networking</td><td>Selective wake-up transceivers filter NM frames</td><td>Links and switch ports are powered down per PNC; PN bits in UdpNm PDUs</td></tr>
+<tr><td>Power</td><td>Transceiver standby in µA range</td><td>PHYs and switches draw more; links should sleep when not needed</td></tr>
+</tbody></table></div>
+
+<h2 id="udpnm">2. UdpNm and EthSM</h2>
+<ul>
+  <li><strong>UdpNm</strong> runs the same state machine as CanNm (Repeat Message, Normal Operation, Ready Sleep, Prepare Bus-Sleep, Bus-Sleep) with its own timers (<code>UdpNmMsgCycleTime</code>, <code>UdpNmTimeoutTime</code>, <code>UdpNmRepeatMessageTime</code>, <code>UdpNmWaitBusSleepTime</code>). NM PDUs travel as UDP datagrams through SoAd and TcpIp.</li>
+  <li><strong>EthSM</strong> brings a network up in steps: controller active → transceiver link up → TcpIp online (IP address available) → full communication reported to ComM. Every step adds startup time.</li>
+  <li><strong>IP address assignment</strong> is part of the wake-up latency. Dynamic addressing (DHCP) can add hundreds of milliseconds, so vehicle networks usually use static IP configuration on the backbone.</li>
+  <li><strong>SOME/IP Service Discovery</strong> starts after the network is up; services become available only after offers are received. Your “first useful message” requirement must include SD time, not just NM.</li>
+</ul>
+
+<h2 id="tc10">3. TC10 sleep and wake-up</h2>
+<p>The OPEN Alliance <strong>TC10</strong> specification defines sleep and wake-up for automotive Ethernet PHYs (e.g. 100BASE-T1, 1000BASE-T1). Link partners agree on going to sleep with a handshake, and a sleeping link can be woken by a wake-up signal from either side. A switch can forward a wake-up to its other ports, as configured. AUTOSAR supports these mechanisms in the Ethernet transceiver, interface and state-manager modules of newer releases.</p>
+
+<figure class="figure" id="fig-24-1">
+<svg class="dg" viewBox="0 0 800 400" role="img" aria-label="TC10 sleep and wake-up sequence across a switch">
+  <rect class="app" x="40" y="14" width="120" height="34" rx="6"/><text class="c s b" x="100" y="36">ECU A (door zone)</text>
+  <rect class="nm" x="240" y="14" width="120" height="34" rx="6"/><text class="c s b" x="300" y="36">Switch</text>
+  <rect class="svc" x="440" y="14" width="120" height="34" rx="6"/><text class="c s b" x="500" y="36">ECU B (central)</text>
+  <rect class="app" x="640" y="14" width="120" height="34" rx="6"/><text class="c s b" x="700" y="36">ECU C (zone)</text>
+  <g class="life"><line x1="100" y1="48" x2="100" y2="390"/><line x1="300" y1="48" x2="300" y2="390"/><line x1="500" y1="48" x2="500" y2="390"/><line x1="700" y1="48" x2="700" y2="390"/></g>
+  <text class="s b" x="20" y="72">SLEEP</text>
+  <rect class="rte" x="110" y="60" width="580" height="18" rx="4"/><text class="c xs b" x="400" y="73">UdpNm: cluster reaches Bus-Sleep · EthSM releases the links</text>
+  <g class="ln"><path d="M100,100 H298" marker-end="url(#arw)"/><path d="M300,124 H102" marker-end="url(#arw)"/></g>
+  <g class="xs"><text x="106" y="95">sleep request</text><text x="106" y="119">sleep acknowledge</text></g>
+  <rect class="hw" x="110" y="138" width="580" height="18" rx="4"/><text class="c xs b" x="400" y="151">links silent · PHYs in low-power mode · switch ports asleep</text>
+  <text class="s b" x="20" y="190">WAKE</text>
+  <rect class="mcal" x="94" y="178" width="12" height="20" rx="2"/><text class="xs b" x="112" y="192" style="fill:var(--d-mcal-s)">local wake (door handle)</text>
+  <g class="lnA"><path d="M100,214 H298" marker-end="url(#arwA)"/><path d="M300,240 H498" marker-end="url(#arwA)"/><path d="M300,266 H698" marker-end="url(#arwA)"/></g>
+  <g class="xs"><text x="106" y="209">wake-up signal on the link</text><text x="306" y="235">switch forwards wake-up</text><text x="306" y="261">forwarded only if this port's group / PNC is needed</text></g>
+  <rect class="cdd" x="110" y="282" width="580" height="18" rx="4"/><text class="c xs b" x="400" y="295">PHY link training → link up (tens of ms) · EthSM: TcpIp online</text>
+  <g class="lnP"><path d="M100,322 H298" marker-end="url(#arwP)"/><path d="M300,340 H498" marker-end="url(#arwP)"/><path d="M300,358 H698" marker-end="url(#arwP)"/></g>
+  <g class="xs"><text x="106" y="317">UdpNm PDU (multicast)</text><text x="306" y="335">→ ECU B</text><text x="306" y="353">→ ECU C · then SOME/IP-SD offers</text></g>
+  <text class="xs" x="20" y="384">Wake-up latency on Ethernet = wake-up forwarding + PHY link-up + IP online + NM/SD — usually larger than on CAN.</text>
+</svg>
+<figcaption><b>Figure 24.1 — Sleep and wake-up across an Ethernet switch (TC10 principle).</b> The switch decides which ports receive a forwarded wake-up. That decision is where link-level partial networking happens: ports belonging to inactive PNCs stay asleep.</figcaption>
+</figure>
+
+<h2 id="switch">4. Switches, port groups and link-level PN</h2>
+<ul>
+  <li>Switch ports can be grouped (EthIf <strong>switch port groups</strong>) and switched on or off as a unit, typically by BswM rules driven by ComM PNC states.</li>
+  <li>Map every PNC to the links it needs. A link whose PNCs are all inactive goes to sleep (TC10), which saves PHY power on both ends.</li>
+  <li>Wake-up forwarding in the switch must follow the same mapping, otherwise a wake-up for one PNC powers up the whole backbone.</li>
+  <li>Some ECUs are reachable only through a chain of switches: every switch on the path must belong to the PNC, even if no application on it does.</li>
+</ul>
+
+<h2 id="pnc-gateway">5. Partial networking at system scale</h2>
+<p>A <strong>PNC gateway</strong> forwards PNC requests between channels so that a function spanning several buses wakes exactly the ECUs it needs. It relies on two aggregated bit vectors (Chapter 17): <strong>ERA</strong> (external requests, per channel) tells the gateway <em>where</em> a request came from; <strong>EIRA</strong> (all requests) tells its own ComM <em>which</em> PNCs are active.</p>
+
+<figure class="figure" id="fig-24-2">
+<svg class="dg" viewBox="0 0 800 330" role="img" aria-label="PNC gateway mirroring a PNC request from CAN 1 to Ethernet but not to CAN 2">
+  <rect class="hl" x="30" y="70" width="140" height="44" rx="8"/><text class="c s b" x="100" y="89">Charger</text><text class="c xs" x="100" y="104">requests PNC 18</text>
+  <rect class="hw" x="30" y="190" width="140" height="44" rx="8" opacity=".75"/><text class="c s b" x="100" y="209">Door</text><text class="c xs" x="100" y="224">PNC 20 · asleep</text>
+  <line class="lnB" x1="200" y1="56" x2="200" y2="250"/><text class="c xs b" x="200" y="270">CAN 1</text>
+  <g class="ln"><line x1="170" y1="92" x2="200" y2="92"/><line x1="170" y1="212" x2="200" y2="212"/></g>
+  <rect class="nm" x="270" y="60" width="260" height="176" rx="12"/><text class="c b" x="400" y="82">PNC gateway</text>
+  <g class="xs"><text x="286" y="104" class="b">PNC</text><text x="380" y="104" class="b">CAN 1</text><text x="430" y="104" class="b">ETH</text><text x="476" y="104" class="b">CAN 2</text>
+  <text x="286" y="124">18 Charging</text><text x="388" y="124">✓</text><text x="438" y="124">✓</text><text x="488" y="124">–</text>
+  <text x="286" y="142">20 Comfort</text><text x="388" y="142">✓</text><text x="438" y="142">–</text><text x="488" y="142">✓</text>
+  <text x="286" y="160">22 Climate</text><text x="388" y="160">–</text><text x="438" y="160">✓</text><text x="488" y="160">✓</text></g>
+  <line class="grid" x1="282" y1="170" x2="518" y2="170"/>
+  <g class="xs b"><text x="286" y="190" style="fill:var(--d-nm-s)">ERA(CAN 1) = {18}</text><text x="286" y="208" style="fill:var(--d-nm-s)">EIRA = {18}</text><text x="286" y="226">→ request 18 on ETH only</text></g>
+  <line class="ln" x1="200" y1="150" x2="270" y2="150"/>
+  <line class="lnB" x1="600" y1="56" x2="600" y2="250"/><text class="c xs b" x="600" y="270">CAN 2</text>
+  <path class="ln dash" d="M530,150 H600"/>
+  <rect class="hw" x="630" y="70" width="140" height="44" rx="8" opacity=".75"/><text class="c s b" x="700" y="89">Seat</text><text class="c xs" x="700" y="104">PNC 20 · asleep</text>
+  <rect class="hw" x="630" y="190" width="140" height="44" rx="8" opacity=".75"/><text class="c s b" x="700" y="209">Climate</text><text class="c xs" x="700" y="224">PNC 22 · asleep</text>
+  <g class="ln"><line x1="600" y1="92" x2="630" y2="92"/><line x1="600" y1="212" x2="630" y2="212"/></g>
+  <text class="c xs" x="565" y="140">nothing</text><text class="c xs" x="565" y="166">sent</text>
+  <path class="lnP" d="M400,236 V284" marker-end="url(#arwP)"/><text class="xs" x="408" y="262" style="fill:var(--d-nm-s)">UdpNm PDU, PNC bit 18</text>
+  <rect class="hl" x="320" y="286" width="160" height="36" rx="8"/><text class="c s b" x="400" y="302">BMS / central compute</text><text class="c xs" x="400" y="316">PNC 18 · wakes</text>
+  <path class="lnP" d="M180,80 C190,60 220,52 240,60" marker-end="url(#arwP)"/><text class="xs" x="214" y="44" style="fill:var(--d-nm-s)">NM PDU: PNI = 1, bit 18</text>
+</svg>
+<figcaption><b>Figure 24.2 — A PNC gateway at work.</b> The charger's request arrives on CAN 1 (ERA of CAN 1). The gateway's PNC-to-channel table shows PNC 18 also exists on Ethernet, so it requests PNC 18 there; CAN 2 has no PNC 18 member and stays asleep.</figcaption>
+</figure>
+
+<div class="callout warn"><div class="callout-title">Avoid PN loops</div>
+<p>If two gateways both mirror a PNC actively towards each other, each sees the other's request as external and keeps it alive forever — the PN version of the coordinator deadlock in Chapter 22. Per channel, decide which gateway is <em>active</em> (forwards requests) and which is <em>passive</em> (only listens) for each PNC.</p></div>
+
+<h2 id="sync-pnc">6. Synchronized PNC shutdown</h2>
+<p>When a PNC is released, each hop only notices after its EIRA/ERA reset timer expires, and each ComM then waits its prepare-sleep timer. Across several gateways, ECUs release the PNC seconds apart — and ECUs still using the PNC see timeouts from ECUs that already stopped. Newer AUTOSAR releases add <strong>synchronized PNC shutdown</strong>: the top-level PNC gateway sends an explicit shutdown indication for the released PNCs (using the PN shutdown request bit of the CBV), intermediate gateways forward it immediately, and all ECUs release the PNC at about the same time.</p>
+
+<figure class="figure" id="fig-24-3">
+<svg class="dg" viewBox="0 0 800 290" role="img" aria-label="Unsynchronized versus synchronized PNC release across three hops">
+  <text class="s b" x="20" y="24">A · WITHOUT SYNCHRONIZATION</text>
+  <g class="s"><text x="20" y="54">Requester</text><text x="20" y="84">Gateway 1</text><text x="20" y="114">Far ECU</text></g>
+  <rect class="nm" x="150" y="40" width="50" height="20"/><rect class="hw" x="200" y="40" width="580" height="20"/>
+  <rect class="nm" x="150" y="70" width="190" height="20"/><rect class="hw" x="340" y="70" width="440" height="20"/>
+  <rect class="nm" x="150" y="100" width="330" height="20"/><rect class="hw" x="480" y="100" width="300" height="20"/>
+  <g class="c xs b"><text x="490" y="55">released at t0</text><text x="560" y="85">released at t0 + reset + prepare</text><text x="630" y="115">released one more hop later</text></g>
+  <path class="lnR" d="M200,128 H478" marker-start="url(#arwR)" marker-end="url(#arwR)"/><text class="c xs b" x="339" y="144" style="fill:var(--d-mcal-s)">seconds of inconsistent PNC state → timeouts, DTCs</text>
+  <text class="s b" x="20" y="176">B · SYNCHRONIZED PNC SHUTDOWN</text>
+  <g class="s"><text x="20" y="206">Requester</text><text x="20" y="236">Gateway 1</text><text x="20" y="266">Far ECU</text></g>
+  <rect class="nm" x="150" y="192" width="70" height="20"/><rect class="hw" x="220" y="192" width="560" height="20"/>
+  <rect class="nm" x="150" y="222" width="76" height="20"/><rect class="hw" x="226" y="222" width="554" height="20"/>
+  <rect class="nm" x="150" y="252" width="82" height="20"/><rect class="hw" x="232" y="252" width="548" height="20"/>
+  <path class="lnA" d="M214,184 V280"/><text class="xs b" x="248" y="186" style="fill:var(--d-hl-s)">PN shutdown indication forwarded immediately → all release together</text>
+  <g class="legend-sw"><rect class="nm" x="560" y="164" width="12" height="10"/><text class="xs" x="578" y="173">PNC requested</text><rect class="hw" x="660" y="164" width="12" height="10"/><text class="xs" x="678" y="173">released</text></g>
+</svg>
+<figcaption><b>Figure 24.3 — Releasing a PNC across hops.</b> A: each hop releases one reset-timer period after the previous one. B: with synchronized PNC shutdown, the release reaches every hop within message latency. Check availability and exact parameters in the ComM, CanNm and UdpNm SWS of your release.</figcaption>
+</figure>
+
+<h2 id="learning">7. PN learning and dynamic PNC mapping</h2>
+<p>Vehicles come in many variants: a PNC may have members on a bus in one variant and none in another. Instead of configuring every variant, newer releases support <strong>dynamic PNC-to-channel mapping</strong>: in a learning phase (typically started by a diagnostic routine at the end of line), ECUs signal their PNC membership in NM PDUs with the <strong>Partial Network Learning (PNL)</strong> bit set, and gateways learn which PNCs exist on which channel. The learned mapping is stored and used afterwards.</p>
+<ul>
+  <li>Plan when learning runs (production, after replacing an ECU) and how its success is verified.</li>
+  <li>Persist the learned mapping (NvM) and provide a diagnostic readout.</li>
+  <li>Define the fallback if learning never ran: usually “forward every PNC everywhere”, which is safe but wastes energy.</li>
+</ul>
+
+<h2 id="checklist">8. Review checklist for a vehicle PN concept</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Topic</th><th>Questions to ask</th></tr></thead>
+<tbody>
+<tr><td>PNC catalogue</td><td>Is there one owner of PNC numbers? Is every vehicle function mapped to a PNC, with members and power modes listed?</td></tr>
+<tr><td>Gateways</td><td>For each channel and PNC, which gateway is active and which passive? Any loops?</td></tr>
+<tr><td>Timers</td><td>Are PN reset timers longer than the NM cycle plus jitter on every bus? Is the prepare-sleep timer consistent across ECUs?</td></tr>
+<tr><td>Transceivers</td><td>Do selective wake-up transceivers match the WUF definitions? Are CAN FD frames on PN buses tolerated without false wake-ups?</td></tr>
+<tr><td>Ethernet</td><td>Are switch port groups and wake-up forwarding aligned with PNC membership, including transit switches?</td></tr>
+<tr><td>Fallback</td><td>What happens when PN is unavailable (transceiver error, learning missing)? Is the fallback detected and reported?</td></tr>
+<tr><td>Diagnostics</td><td>Can EIRA/ERA, PNC states and PN errors be read in the field?</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why is wake-up latency on Ethernet usually larger than on CAN?</summary><div><p>Wake-ups are forwarded link by link through switches, each PHY must train its link before sending, and UDP communication needs the IP stack online. CAN needs none of these steps.</p></div></details>
+  <details><summary>A transit switch has no application in PNC 18 but sits between the charger zone and the BMS. Must its ports belong to PNC 18?</summary><div><p>Yes. Every switch and link on the path must be awake while the PNC is active, otherwise the members cannot communicate.</p></div></details>
+  <details><summary>Two gateways keep PNC 20 alive although no ECU requests it. What do you check first?</summary><div><p>Whether both mirror PNC 20 actively towards each other on a shared channel. One must be passive for that PNC on that channel.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Ethernet NM adds link-level sleep/wake (TC10), switch forwarding and IP startup to the timing chain.</li>
+    <li>UdpNm reuses the CanNm algorithm; EthSM reaches full communication only after link-up and IP online.</li>
+    <li>PNC gateways use ERA per channel to forward requests only where members exist; define active and passive roles to avoid loops.</li>
+    <li>Synchronized PNC shutdown and PN learning address multi-hop release and variant handling in newer releases.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

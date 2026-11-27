@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>22 · NM Coordinator &amp; Coordinated Shutdown — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="How AUTOSAR NM coordinators synchronize the shutdown of several clusters: remote sleep indication, shutdown delays, NmGlobalCoordinatorTime, multiple coordinators, the CSR bit and gateway design patterns.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="22">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill senior">Chapter 22</span> Phase 5 · Senior Network Management</div>
+  <h1>NM Coordinator &amp; Coordinated Shutdown</h1>
+  <p class="lead">A gateway connected to several clusters must not let one network fall asleep while another still needs data routed through it — and when everything may sleep, all clusters should reach Bus-Sleep together. This is the job of the NM coordinator inside the Nm module.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Senior</b></span>
+    <span class="meta">⏱ <b>8–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 15, 21</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain why gateways need coordinated shutdown</li>
+    <li>Walk through the coordinator algorithm step by step</li>
+    <li>Compute per-channel shutdown delays from NmGlobalCoordinatorTime</li>
+    <li>Explain remote sleep indication and its pitfalls</li>
+    <li>Design multi-coordinator topologies without deadlocks</li>
+    <li>Debug coordinator-related sleep failures</li>
+  </ul>
+</div>
+
+<h2 id="why">1. Why gateways need coordination</h2>
+<p>Without coordination, every cluster on a gateway goes to sleep on its own schedule. Three classic problems follow:</p>
+<ul>
+  <li><strong>Lost routing:</strong> cluster A still sends frames that the gateway must forward to cluster B, but B is already asleep — receivers on B see timeouts when B wakes again.</li>
+  <li><strong>Wake-up ping-pong:</strong> A falls asleep, the gateway still forwards something into A, A wakes, sends again, wakes B… The vehicle never settles.</li>
+  <li><strong>Different timings:</strong> clusters with different NM-Timeout and Wait Bus-Sleep times naturally reach Bus-Sleep at different moments, so the gateway's application sees partial networks.</li>
+</ul>
+<p>The <strong>NM coordinator</strong> (a function of the generic Nm module, enabled with <code>NmCoordinatorSupportEnabled</code>) solves this: it keeps all channels of a <em>coordinated cluster</em> awake as long as <em>any</em> of them is needed, and when none is, releases them with delays chosen so that all reach Bus-Sleep at the same time.</p>
+
+<h2 id="algorithm">2. The coordinator algorithm</h2>
+<ol class="steps">
+  <li><strong>Keep everything requested.</strong> While coordination is active, the coordinator requests the network on every coordinated channel (it is an active NM node on each), even if the local ECU has no reason of its own.</li>
+  <li><strong>Watch for readiness.</strong> A channel is <em>ready to sleep</em> when no other node on it needs the bus — detected through <strong>remote sleep indication</strong> (no NM PDUs from others for <code>CanNmRemoteSleepIndTime</code>), or, on channels where the coordinator is sleep master, by its own decision.</li>
+  <li><strong>Start the coordinated shutdown</strong> once all coordinated channels are ready and no local ComM request exists.</li>
+  <li><strong>Delay per channel.</strong> Each channel needs a different time from release to Bus-Sleep (e.g. CanNm: NM-Timeout + Wait Bus-Sleep). The coordinator waits <em>NmGlobalCoordinatorTime − that channel's shutdown time</em> before calling <code>Nm_NetworkRelease</code> on it.</li>
+  <li><strong>Reach Bus-Sleep together.</strong> All channels reach Bus-Sleep about <code>NmGlobalCoordinatorTime</code> after the start.</li>
+  <li><strong>Abort if anything changes.</strong> A local request, an NM PDU from another node, or a remote sleep cancellation on any channel during the delay or release phase aborts the shutdown: all channels are requested again.</li>
+</ol>
+
+<figure class="figure" id="fig-22-1">
+<svg class="dg" viewBox="0 0 800 315" role="img" aria-label="Timeline of a coordinated shutdown across two CAN clusters and a FlexRay cluster">
+  <g class="s b"><text x="10" y="64">CAN 1</text><text x="10" y="124">CAN 2</text><text x="10" y="184">FlexRay</text></g>
+  <g class="xs"><text x="10" y="78">3.5 s to sleep</text><text x="10" y="138">2.0 s to sleep</text><text x="10" y="198">1.2 s to sleep</text></g>
+  <g class="lnR dash"><line x1="180" y1="30" x2="180" y2="228"/><line x1="670" y1="30" x2="670" y2="228"/></g>
+  <text class="xs b" x="186" y="26" style="fill:var(--d-mcal-s)">t0: all channels ready, no local request</text><text class="e xs b" x="664" y="26" style="fill:var(--d-mcal-s)">all reach Bus-Sleep together</text>
+  <!-- CAN1: delay 0 -->
+  <rect class="nm" x="140" y="50" width="40" height="22"/>
+  <rect class="cdd" x="180" y="50" width="280" height="22"/><text class="c xs b" x="320" y="65">released → Ready Sleep, NM-Timeout 2.0 s</text>
+  <rect class="rte" x="460" y="50" width="210" height="22"/><text class="c xs b" x="565" y="65">Prepare Bus-Sleep 1.5 s</text>
+  <rect class="hw" x="670" y="50" width="110" height="22"/><text class="c xs b" x="725" y="65">Bus-Sleep</text>
+  <!-- CAN2: delay 1.5 s -->
+  <rect class="nm" x="140" y="110" width="250" height="22"/><text class="c xs b" x="285" y="125">shutdown delay 1.5 s (still requested)</text>
+  <rect class="cdd" x="390" y="110" width="140" height="22"/><text class="c xs b" x="460" y="125">Ready Sleep 1.0 s</text>
+  <rect class="rte" x="530" y="110" width="140" height="22"/><text class="c xs b" x="600" y="125">Prep. Bus-Sleep 1.0 s</text>
+  <rect class="hw" x="670" y="110" width="110" height="22"/><text class="c xs b" x="725" y="125">Bus-Sleep</text>
+  <!-- FlexRay: delay 2.3 s -->
+  <rect class="nm" x="140" y="170" width="362" height="22"/><text class="c xs b" x="321" y="185">shutdown delay 2.3 s (still requested)</text>
+  <rect class="cdd" x="502" y="170" width="84" height="22"/><text class="c xs b" x="544" y="185">ready</text>
+  <rect class="rte" x="586" y="170" width="84" height="22"/><text class="c xs b" x="628" y="185">sleep prep</text>
+  <rect class="hw" x="670" y="170" width="110" height="22"/><text class="c xs b" x="725" y="185">Bus-Sleep</text>
+  <g class="fillP"><path d="M180,44 l-5,-7 h10 z"/><path d="M390,104 l-5,-7 h10 z"/><path d="M502,164 l-5,-7 h10 z"/></g>
+  <text class="xs" x="396" y="101" style="fill:var(--d-nm-s)">Nm_NetworkRelease</text><text class="xs" x="508" y="161" style="fill:var(--d-nm-s)">Nm_NetworkRelease</text>
+  <path class="ln" d="M180,214 H668" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="c xs b" x="425" y="210">NmGlobalCoordinatorTime = 3.5 s (= slowest channel)</text>
+  <path class="ln" d="M140,250 H782"/>
+  <g class="ln"><line x1="180" y1="246" x2="180" y2="254"/><line x1="320" y1="246" x2="320" y2="254"/><line x1="460" y1="246" x2="460" y2="254"/><line x1="600" y1="246" x2="600" y2="254"/><line x1="670" y1="246" x2="670" y2="254"/></g>
+  <g class="c xs"><text x="180" y="268">0 s</text><text x="320" y="268">1</text><text x="460" y="268">2</text><text x="600" y="268">3</text><text x="670" y="268">3.5</text></g>
+  <text class="xs" x="10" y="290">Delay per channel = NmGlobalCoordinatorTime − channel shutdown time: CAN 1 → 0 s, CAN 2 → 1.5 s, FlexRay → 2.3 s</text>
+  <text class="xs" x="10" y="305">(FlexRay release aligned to its cycle via the synchronization point).</text>
+</svg>
+<figcaption><b>Figure 22.1 — Coordinated shutdown of three clusters.</b> The slowest cluster is released first; faster ones stay requested for a calculated delay. If anything wakes one cluster during these 3.5 s, the coordinator aborts and requests all channels again.</figcaption>
+</figure>
+
+<figure class="figure" id="fig-22-2">
+<svg class="dg" viewBox="0 0 800 230" role="img" aria-label="Simplified state view of the NM coordinator">
+  <rect class="nm" x="20" y="60" width="170" height="60" rx="12"/><text class="c b" x="105" y="84">ALL REQUESTED</text><text class="c xs" x="105" y="102">every channel kept awake</text>
+  <rect class="cdd" x="230" y="60" width="170" height="60" rx="12"/><text class="c b" x="315" y="84">SHUTDOWN DELAY</text><text class="c xs" x="315" y="102">per-channel delay timers</text>
+  <rect class="rte" x="440" y="60" width="170" height="60" rx="12"/><text class="c b" x="525" y="84">RELEASED</text><text class="c xs" x="525" y="102">bus NMs counting down</text>
+  <rect class="hw" x="650" y="60" width="130" height="60" rx="12"/><text class="c b" x="715" y="84">ALL ASLEEP</text><text class="c xs" x="715" y="102">Bus-Sleep everywhere</text>
+  <g class="ln"><path d="M190,90 H228" marker-end="url(#arw)"/><path d="M400,90 H438" marker-end="url(#arw)"/><path d="M610,90 H648" marker-end="url(#arw)"/></g>
+  <g class="c xs"><text x="209" y="40">all channels</text><text x="209" y="52">ready ∧ no local req.</text><text x="419" y="40">delays</text><text x="419" y="52">expired</text><text x="629" y="40">Bus-Sleep</text><text x="629" y="52">indications</text></g>
+  <path class="lnR" d="M315,120 V170 H105 V122" marker-end="url(#arwR)"/><path class="lnR" d="M525,120 V170 H315"/>
+  <text class="c xs b" x="315" y="190" style="fill:var(--d-mcal-s)">abort: local ComM request · NM PDU from another node · remote sleep cancellation</text>
+  <text class="c xs" x="315" y="206">→ request all channels again (Nm_NetworkRequest) and restart observation</text>
+</svg>
+<figcaption><b>Figure 22.2 — Coordinator states (simplified view).</b> The Nm SWS describes the behaviour per channel; this view shows the logic a reviewer should be able to trace in a trace or log.</figcaption>
+</figure>
+
+<h2 id="remote-sleep">3. Remote sleep indication — the coordinator's eyes</h2>
+<p>The coordinator cannot ask other nodes whether they still need the bus. It infers it: in <strong>Normal Operation</strong>, if no other node has sent an NM PDU for <code>CanNmRemoteSleepIndTime</code>, CanNm calls <code>Nm_RemoteSleepIndication()</code>. If another node starts sending again, <code>Nm_RemoteSleepCancellation()</code> follows.</p>
+<ul>
+  <li>The coordinator must itself be <em>requesting</em> the channel (Normal Operation) — remote sleep is only evaluated there. That is why it keeps every channel requested during coordination.</li>
+  <li><strong>Passive nodes are invisible.</strong> A node in passive mode never sends NM PDUs, so it can never keep a coordinated cluster awake. That is intended — but make sure no function on such a node needs the gateway.</li>
+  <li><strong>Choose the time with margin:</strong> <code>CanNmRemoteSleepIndTime</code> must exceed the NM cycle of the slowest node plus jitter, otherwise a single delayed NM PDU triggers a false indication and a premature shutdown attempt (which is then aborted — visible as an extra NM PDU burst).</li>
+  <li>Bus-load reduction interacts with this: when only two nodes send NM PDUs, the coordinator itself may be one of them; verify that remote sleep is still detected correctly with your configuration.</li>
+</ul>
+
+<h2 id="multi">4. Multiple coordinators and the CSR bit</h2>
+<p>Large vehicles have several gateways, and two coordinators may share a cluster (e.g. central compute and a zone controller on the same CAN). If both are <em>active</em> coordinators there, each keeps sending NM PDUs to hold the cluster for its own sub-networks — so each sees the other as awake and neither ever detects remote sleep. The vehicle never sleeps.</p>
+
+<figure class="figure" id="fig-22-3">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Two coordinators on a shared cluster: deadlock without synchronization and solution with an active and a passive coordinator">
+  <text class="s b" x="20" y="22">A · TWO ACTIVE COORDINATORS</text><text class="s b" x="420" y="22">B · ONE ACTIVE, ONE PASSIVE (+ CSR)</text>
+  <line class="grid" x1="400" y1="10" x2="400" y2="290" style="stroke-dasharray:4 4"/>
+  <rect class="nm" x="30" y="40" width="150" height="52" rx="8"/><text class="c b" x="105" y="62">Gateway A</text><text class="c xs" x="105" y="78">active coordinator</text>
+  <rect class="nm" x="220" y="40" width="150" height="52" rx="8"/><text class="c b" x="295" y="62">Gateway B</text><text class="c xs" x="295" y="78">active coordinator</text>
+  <line class="lnB" x1="20" y1="150" x2="380" y2="150"/><text class="c xs b" x="200" y="168">shared cluster CAN X</text>
+  <g class="ln"><line x1="105" y1="92" x2="105" y2="150"/><line x1="295" y1="92" x2="295" y2="150"/></g>
+  <path class="lnR" d="M120,120 C170,104 230,104 280,120" marker-end="url(#arwR)"/><path class="lnR" d="M280,132 C230,148 170,148 120,132" marker-end="url(#arwR)"/>
+  <text class="c xs" x="200" y="104" style="fill:var(--d-mcal-s)">NM PDUs</text>
+  <text class="xs b" x="20" y="200" style="fill:var(--d-mcal-s)">Each keeps CAN X requested for its own sub-clusters,</text>
+  <text class="xs b" x="20" y="214" style="fill:var(--d-mcal-s)">each sees the other's NM PDUs → no remote sleep</text>
+  <text class="xs b" x="20" y="228" style="fill:var(--d-mcal-s)">→ neither starts shutdown → the vehicle never sleeps.</text>
+  <rect class="nm" x="430" y="40" width="150" height="52" rx="8"/><text class="c b" x="505" y="62">Gateway A</text><text class="c xs" x="505" y="78">active (top level)</text>
+  <rect class="svc" x="620" y="40" width="150" height="52" rx="8"/><text class="c b" x="695" y="62">Gateway B</text><text class="c xs" x="695" y="78">passive on CAN X</text>
+  <line class="lnB" x1="420" y1="150" x2="780" y2="150"/><text class="c xs b" x="600" y="168">shared cluster CAN X</text>
+  <g class="ln"><line x1="505" y1="92" x2="505" y2="150"/><line x1="695" y1="92" x2="695" y2="150"/></g>
+  <path class="lnA" d="M520,126 C570,112 630,112 680,126" marker-end="url(#arwA)"/><text class="c xs b" x="600" y="106" style="fill:var(--d-hl-s)">NM PDU with CSR = 1</text>
+  <g class="xs"><text x="420" y="198">① B's own sub-clusters are ready → B stops holding CAN X</text>
+  <text x="420" y="214">② A sees remote sleep on all its channels → sets CSR = 1, starts shutdown</text>
+  <text x="420" y="230">③ B receives CSR (Nm_CoordReadyToSleepIndication) → shuts down</text>
+  <text x="420" y="244">    its sub-clusters with matching timing</text>
+  <text x="420" y="260">④ all clusters behind A and B reach Bus-Sleep together</text>
+  <text x="420" y="276">If B needs CAN X again it requests it → cancellation → A aborts.</text></g>
+</svg>
+<figcaption><b>Figure 22.3 — Coordinators sharing a cluster.</b> A: two active coordinators keep each other awake. B: only one coordinator is active on the shared cluster (<code>NmActiveCoordinator</code>); the others are passive there and synchronize to the Coordinator Sleep Ready (CSR) bit (<code>NmCoordinatorSyncSupport</code>). Check the exact rules in the Nm and CanNm SWS of your release.</figcaption>
+</figure>
+
+<h2 id="sleep-master">5. Sleep masters and synchronizing networks</h2>
+<ul>
+  <li><strong>Sleep master channels</strong> (<code>NmChannelSleepMaster</code>): on buses where the coordinator alone decides about sleep — typically LIN, where the gateway is the LIN master — the channel counts as ready as soon as the coordinator has no reason to keep it awake.</li>
+  <li><strong>Synchronizing network</strong> (<code>NmSynchronizingNetwork</code>): on FlexRay, NM states change only at cycle boundaries. The coordinator waits for <code>Nm_SynchronizationPoint()</code> from FrNm and starts the shutdown there, so the other channels line up with the FlexRay timing.</li>
+  <li><strong>Channels without NM</strong> (ComM NM variant LIGHT or NONE) are not coordinated by Nm; their release is driven by ComM timers and BswM rules. Include them explicitly in your sleep analysis.</li>
+</ul>
+
+<h2 id="params">6. Configuration parameters</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Scope</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>NmCoordinatorSupportEnabled</code></td><td>Nm global</td><td>Enables the coordinator functionality</td></tr>
+<tr><td><code>NmCoordClusterIndex</code></td><td>Nm channel</td><td>Assigns the channel to a coordinated cluster (channels without it are not coordinated)</td></tr>
+<tr><td><code>NmGlobalCoordinatorTime</code></td><td>Nm global</td><td>Longest shutdown time of the coordinated clusters, including nested sub-clusters</td></tr>
+<tr><td><code>NmActiveCoordinator</code></td><td>Nm channel</td><td>Whether this coordinator actively keeps the channel awake or is passive on it</td></tr>
+<tr><td><code>NmCoordinatorSyncSupport</code>, <code>CanNmCoordinatorSyncSupport</code></td><td>Nm / CanNm</td><td>Use of the Coordinator Sleep Ready bit for multi-coordinator synchronization</td></tr>
+<tr><td><code>NmChannelSleepMaster</code></td><td>Nm channel</td><td>Coordinator alone decides about sleep on this channel</td></tr>
+<tr><td><code>NmSynchronizingNetwork</code></td><td>Nm channel</td><td>Start the shutdown at the synchronization point of this network (FlexRay)</td></tr>
+<tr><td><code>NmRemoteSleepIndEnabled</code>, <code>CanNmRemoteSleepIndTime</code></td><td>Nm / CanNm</td><td>Remote sleep detection, required for coordination</td></tr>
+</tbody></table></div>
+
+<h2 id="patterns">7. Gateway design patterns</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Pattern</th><th>How it works</th><th>Strengths</th><th>Watch out for</th></tr></thead>
+<tbody>
+<tr><td><b>Central coordinator</b></td><td>One central gateway coordinates every cluster</td><td>Simple to reason about; one place to debug</td><td>Single point of failure; long wake-up paths</td></tr>
+<tr><td><b>Hierarchical (zonal)</b></td><td>Top-level coordinator on the backbone, zone controllers as sub-coordinators</td><td>Scales; local clusters handled locally</td><td>Active/passive roles and CSR must be consistent; nested shutdown times add up in NmGlobalCoordinatorTime</td></tr>
+<tr><td><b>Independent clusters</b></td><td>No coordination; gateway blocks routing when a destination is asleep (BswM, PduR routing groups)</td><td>Minimal configuration</td><td>Ping-pong wake-ups, timeouts after partial sleep — acceptable only for loosely coupled networks</td></tr>
+</tbody></table></div>
+
+<h2 id="debug">8. Debugging coordinator problems</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Symptom</th><th>Typical cause</th></tr></thead>
+<tbody>
+<tr><td>Vehicle never sleeps; two gateways keep sending NM PDUs on the same cluster</td><td>Two active coordinators on a shared channel (Figure 22.3 A)</td></tr>
+<tr><td>Clusters sleep seconds apart</td><td>NmGlobalCoordinatorTime smaller than a channel's real shutdown time, or a channel not assigned to the coordinated cluster</td></tr>
+<tr><td>Repeated short NM bursts every few seconds while “trying to sleep”</td><td>Shutdown starts and aborts — false remote sleep indications (time too short) or a node sending NM PDUs sporadically</td></tr>
+<tr><td>One cluster stays awake although nobody needs it</td><td>Local ComM request on the gateway (routing function, diagnostics) or a sleep-master channel whose BswM rule never releases</td></tr>
+<tr><td>Wake-up on one bus doesn't wake the others</td><td>Coordinated cluster missing the channel, or <code>ComMSynchronousWakeUp</code>/PNC gateway configuration doesn't propagate the wake-up</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Channels: CAN A (NM-Timeout 2 s + Wait Bus-Sleep 2 s), CAN B (1 s + 1 s). NmGlobalCoordinatorTime = 4 s. When is each released after the shutdown starts?</summary><div><p>CAN A immediately (4 − 4 = 0 s), CAN B after 2 s (4 − 2). Both reach Bus-Sleep 4 s after the start.</p></div></details>
+  <details><summary>Why must the coordinator be in Normal Operation on every channel during coordination?</summary><div><p>Remote sleep indication is evaluated only in Normal Operation. The coordinator needs it to learn that no other node requires the channel.</p></div></details>
+  <details><summary>Two gateways share a CAN cluster and the vehicle never sleeps. What is your first hypothesis?</summary><div><p>Both are configured as active coordinators on the shared cluster, each holding it for its sub-networks. One must be passive there and synchronize via the CSR bit.</p></div></details>
+  <details><summary>A FlexRay cluster is coordinated together with CAN. Why does the shutdown start at a FlexRay synchronization point?</summary><div><p>FrNm changes state only at cycle boundaries. Starting the coordinated shutdown at the synchronization point keeps the CAN releases aligned with FlexRay's discrete timing.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>The coordinator keeps all coordinated channels requested until every channel shows remote sleep and no local request remains.</li>
+    <li>Per-channel delay = NmGlobalCoordinatorTime − channel shutdown time, so all clusters reach Bus-Sleep together.</li>
+    <li>Any wake-up during the shutdown aborts it; frequent aborts point to timing or sporadic NM senders.</li>
+    <li>On shared clusters exactly one coordinator is active; the others are passive and use the CSR bit.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

@@ -3,10 +3,13 @@
 A detailed, beginner-friendly roadmap for learning the **AUTOSAR Classic Platform
 communication stack** (Can, CanIf, PduR, COM, CanTp, LIN/FlexRay/Ethernet, IpduM, SecOC, E2E)
 and **network management** (EcuM, BswM, ComM, Nm, CanNm, CanSM, wake-up, partial networking) —
-including the basics (SWC, RTE, BSW, MCAL, CDD, methodology, ARXML).
+including the basics (SWC, RTE, BSW, MCAL, CDD, methodology, ARXML), and a **senior track**
+on vehicle-wide network management (NM concept design, coordinators, timing analysis,
+Ethernet/TC10 and system-level partial networking, robustness and validation).
 
-* **20 chapters** in 4 phases (+ glossary and resources)
-* **56 schemas** (inline SVG, light & dark mode), all listed in the index
+* **25 chapters** in 5 phases (+ glossary and resources)
+* **71 schemas** (inline SVG, light & dark mode), all listed in the index
+* An interactive NM timing calculator (chapter 23)
 * Self-check questions and key takeaways in every chapter
 * **4 hands-on labs** in C/Python (`labs/`)
 * Progress tracking, chapter filter, dark mode — no server, no build step, works offline
@@ -34,6 +37,7 @@ docs/01-foundations/       01–05  C & CAN, architecture, SWC/RTE, BSW/MCAL/CDD
 docs/02-comstack/          06–12  overview, Can/CanIf/CanTrcv, PduR, COM, CanTp, LIN/FR/ETH, advanced
 docs/03-network-management 13–17  NM concepts, ComM, CanNm & Nm, CanSM/bus-off/wake-up, partial networking
 docs/04-practice/          18–20  configuration workflow, debugging & testing, labs & interview prep
+docs/05-senior-nm/         21–25  NM architecture, coordinator, timing analysis, Ethernet & PN, robustness & validation
 docs/appendix/             glossary, resources & specifications
 labs/                      lab01 signal packing · lab02 CanTp · lab03 CanNm simulator · lab04 NM monitor
 tools/build_contents.py    regenerates the contents/schema lists in index.html

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>AUTOSAR ComStack &amp; NM Roadmap</title>
-<meta name="description" content="A detailed, beginner-friendly learning roadmap for the AUTOSAR Classic communication stack and network management, with 56 schemas, self-checks and hands-on labs.">
+<meta name="description" content="A detailed, beginner-friendly learning roadmap for the AUTOSAR Classic communication stack and network management, from beginner to senior level, with 71 schemas, self-checks and hands-on labs.">
 <link rel="icon" href="assets/img/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="assets/css/style.css">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
@@ -29,17 +29,17 @@
 <section class="home-hero">
   <span class="kicker">● Beginner-friendly learning roadmap · Classic Platform</span>
   <h1>AUTOSAR <span>Communication Stack</span> &amp; Network Management</h1>
-  <p>From “what is a CAN frame?” to configuring and debugging COM, PduR, CanIf, CanTp, ComM, CanNm, CanSM and partial networking — explained step by step, with schemas for every concept, self-check questions after every chapter and runnable labs.</p>
+  <p>From “what is a CAN frame?” to configuring and debugging COM, PduR, CanIf, CanTp, ComM, CanNm, CanSM and partial networking — and on to senior level: designing, analysing and validating vehicle-wide network management. Explained step by step, with schemas for every concept, self-check questions after every chapter and runnable labs.</p>
   <div class="hero-actions">
     <a class="btn" href="docs/01-foundations/01-prerequisites.html">Start with Chapter 01 →</a>
     <a class="btn secondary" href="#contents">Contents</a>
     <a class="btn secondary" href="#schemas">List of schemas</a>
   </div>
   <div class="stats">
-    <div class="stat"><b>20</b><span>chapters in 4 phases</span></div>
-    <div class="stat"><b>56</b><span>schemas &amp; diagrams</span></div>
+    <div class="stat"><b>25</b><span>chapters in 5 phases</span></div>
+    <div class="stat"><b>71</b><span>schemas &amp; diagrams</span></div>
     <div class="stat"><b>4</b><span>hands-on labs (C / Python)</span></div>
-    <div class="stat"><b>~16</b><span>weeks at 6–8 h / week</span></div>
+    <div class="stat"><b>~22</b><span>weeks at 6–8 h / week</span></div>
   </div>
 </section>
 
@@ -51,31 +51,33 @@
   <div class="card"><h4>🧪 Run the labs</h4><p>The <code>labs/</code> folder contains code for signal packing, CanTp, a CanNm simulator and an NM monitor.</p></div>
 </div>
 <div class="callout tip"><div class="callout-title">Your progress</div>
-<p id="home-progress-text">0 of 20 chapters completed (0%)</p>
+<p id="home-progress-text">0 of 25 chapters completed (0%)</p>
 <div class="progress-bar" id="home-progress" style="background:var(--surface-3)"><span></span></div>
 <p style="margin-top:.6rem;font-size:.85rem;color:var(--text-muted)">Mark chapters as complete at the bottom of each chapter. Progress is stored only in this browser.</p></div>
 
 <h2 id="roadmap">The roadmap</h2>
 <figure class="figure" id="fig-0-1">
-<svg class="dg" viewBox="0 0 800 250" role="img" aria-label="Learning roadmap timeline over 16 weeks">
-  <g class="grid"><line x1="60" y1="24" x2="60" y2="204"/><line x1="195" y1="24" x2="195" y2="204"/><line x1="465" y1="24" x2="465" y2="204"/><line x1="645" y1="24" x2="645" y2="204"/><line x1="780" y1="24" x2="780" y2="204"/></g>
-  <a href="#phase-1"><rect class="app" x="60" y="30" width="135" height="40" rx="8"/><text class="c s b" x="127" y="48">Phase 1 · Foundations</text><text class="c xs" x="127" y="62">ch. 01–05</text></a>
-  <a href="#phase-2"><rect class="hl" x="195" y="76" width="270" height="40" rx="8"/><text class="c s b" x="330" y="94">Phase 2 · Communication Stack</text><text class="c xs" x="330" y="108">ch. 06–12 · COM, PduR, CanIf, CanTp, LIN/FR/ETH</text></a>
-  <a href="#phase-3"><rect class="nm" x="465" y="122" width="180" height="40" rx="8"/><text class="c s b" x="555" y="140">Phase 3 · Network Mgmt</text><text class="c xs" x="555" y="154">ch. 13–17 · ComM, CanNm, CanSM, PN</text></a>
-  <a href="#phase-4"><rect class="rte" x="645" y="168" width="135" height="40" rx="8"/><text class="c s b" x="712" y="186">Phase 4 · Practice</text><text class="c xs" x="712" y="200">ch. 18–20 · labs</text></a>
-  <g class="fillA"><path d="M195,50 l6,-6 l6,6 l-6,6 z"/><path d="M465,96 l6,-6 l6,6 l-6,6 z"/><path d="M645,142 l6,-6 l6,6 l-6,6 z"/><path d="M774,188 l6,-6 l6,6 l-6,6 z"/></g>
-  <g class="xs"><text x="211" y="44">✓ explain the layered architecture,</text><text x="211" y="56">SWC, RTE, BSW, CDD</text>
-  <text x="481" y="90">✓ trace a signal from SWC to the</text><text x="481" y="102">bus and back, decode traces</text>
-  <text x="461" y="182" class="e">✓ explain sleep/wake-up, NM states,</text><text x="461" y="194" class="e">bus-off and partial networking</text></g>
-  <path class="ln" d="M60,224 H782" marker-end="url(#arw)"/>
-  <g class="c xs"><text x="82" y="240">wk 1</text><text x="172" y="240">wk 3</text><text x="217" y="240">wk 4</text><text x="442" y="240">wk 9</text><text x="487" y="240">wk 10</text><text x="622" y="240">wk 13</text><text x="667" y="240">wk 14</text><text x="757" y="240">wk 16+</text></g>
+<svg class="dg" viewBox="0 0 800 280" role="img" aria-label="Learning roadmap timeline over 22 weeks in five phases">
+  <g class="grid"><line x1="60" y1="24" x2="60" y2="240"/><line x1="158.2" y1="30" x2="158.2" y2="240"/><line x1="354.5" y1="72" x2="354.5" y2="240"/><line x1="485.5" y1="114" x2="485.5" y2="240"/><line x1="583.6" y1="156" x2="583.6" y2="240"/><line x1="780" y1="198" x2="780" y2="240"/></g>
+  <a href="#phase-1"><rect class="app" x="60" y="30" width="98.2" height="36" rx="8"/><text class="c xs b" x="109" y="52">weeks 1–3</text></a>
+  <a href="#phase-2"><rect class="hl" x="158.2" y="72" width="196.3" height="36" rx="8"/><text class="c xs b" x="256" y="94">weeks 4–9</text></a>
+  <a href="#phase-3"><rect class="nm" x="354.5" y="114" width="131" height="36" rx="8"/><text class="c xs b" x="420" y="136">weeks 10–13</text></a>
+  <a href="#phase-4"><rect class="rte" x="485.5" y="156" width="98.1" height="36" rx="8"/><text class="c xs b" x="534.5" y="178">weeks 14–16</text></a>
+  <a href="#phase-5"><rect class="svc" x="583.6" y="198" width="196.4" height="36" rx="8"/><text class="c s b" x="682" y="214">Phase 5 · Senior NM</text><text class="c xs" x="682" y="227">ch. 21–25 · weeks 17–22</text></a>
+  <g class="fillA"><path d="M152.2,48 l6,-6 l6,6 l-6,6 z"/><path d="M348.5,90 l6,-6 l6,6 l-6,6 z"/><path d="M479.5,132 l6,-6 l6,6 l-6,6 z"/><path d="M577.6,174 l6,-6 l6,6 l-6,6 z"/></g>
+  <a href="#phase-1"><text class="s b" x="172" y="45">Phase 1 · Foundations · ch. 01–05</text></a><text class="xs" x="172" y="60">✓ explain the layered architecture, SWC, RTE, BSW, CDD</text>
+  <a href="#phase-2"><text class="s b" x="368" y="87">Phase 2 · Communication Stack · ch. 06–12</text></a><text class="xs" x="368" y="102">✓ trace a signal from SWC to the bus and back</text>
+  <a href="#phase-3"><text class="s b" x="499" y="129">Phase 3 · Network Management · ch. 13–17</text></a><text class="xs" x="499" y="144">✓ explain sleep/wake-up, NM states, PN</text>
+  <a href="#phase-4"><text class="s b" x="597" y="171">Phase 4 · Practice · ch. 18–20</text></a><text class="xs" x="597" y="186">✓ configure, debug, run the labs</text>
+  <path class="ln" d="M60,252 H782" marker-end="url(#arw)"/>
+  <g class="c xs"><text x="60" y="268">wk 1</text><text x="158.2" y="268">wk 4</text><text x="354.5" y="268">wk 10</text><text x="485.5" y="268">wk 14</text><text x="583.6" y="268">wk 17</text><text x="768" y="268">wk 22</text></g>
 </svg>
-<figcaption><b>Figure 0.1 — Learning roadmap.</b> Four phases over about 16 weeks (6–8 hours per week). Diamonds mark the milestone you should reach at the end of each phase. Click a phase to jump to its chapters.</figcaption>
+<figcaption><b>Figure 0.1 — Learning roadmap.</b> Five phases over about 22 weeks (6–8 hours per week); Phases 1–4 take you from beginner to a working ComStack/NM engineer, Phase 5 to a senior level who designs, analyses and validates vehicle-wide network management. Diamonds mark the milestone at the end of each phase. Click a phase to jump to its chapters.</figcaption>
 </figure>
 
 <h2 id="map">What you will learn — the module map</h2>
 <figure class="figure" id="fig-0-2">
-<svg class="dg" viewBox="0 0 800 470" role="img" aria-label="Clickable map of all modules covered with their chapters">
+<svg class="dg" viewBox="0 0 800 540" role="img" aria-label="Clickable map of all modules covered with their chapters">
   <a href="docs/01-foundations/03-swc-rte.html"><rect class="app" x="20" y="16" width="760" height="40" rx="8"/><text class="c b" x="400" y="41">Software Components &amp; RTE</text><text class="chip e" x="770" y="41">ch 03</text></a>
   <rect class="frame" x="20" y="70" width="450" height="280" rx="12"/>
   <a href="docs/02-comstack/06-comstack-overview.html"><text class="s b" x="34" y="90" style="fill:var(--d-hl-s)">COMMUNICATION STACK — Phase 2 (overview: ch 06)</text></a>
@@ -103,9 +105,15 @@
   <a href="docs/04-practice/18-configuration.html"><rect class="n" x="500" y="382" width="86" height="28" rx="6"/><text class="c xs b" x="543" y="400">Config · 18</text></a>
   <a href="docs/04-practice/19-debugging.html"><rect class="n" x="592" y="382" width="86" height="28" rx="6"/><text class="c xs b" x="635" y="400">Debug · 19</text></a>
   <a href="docs/04-practice/20-labs.html"><rect class="n" x="684" y="382" width="86" height="28" rx="6"/><text class="c xs b" x="727" y="400">Labs · 20</text></a>
-  <rect class="hw" x="20" y="428" width="760" height="32" rx="8"/><text class="c s b" x="400" y="449">Microcontroller · CAN / LIN / FlexRay / Ethernet controllers &amp; transceivers</text>
+  <rect class="frame" x="20" y="426" width="760" height="62" rx="10" style="stroke:var(--d-svc-s)"/><text class="xs b" x="30" y="440" style="fill:var(--d-svc-s)">SENIOR NETWORK MANAGEMENT — Phase 5</text>
+  <a href="docs/05-senior-nm/21-nm-architecture.html"><rect class="svc" x="30" y="448" width="140" height="30" rx="6"/><text class="c xs b" x="100" y="467">Architecture · 21</text></a>
+  <a href="docs/05-senior-nm/22-nm-coordinator.html"><rect class="svc" x="180" y="448" width="140" height="30" rx="6"/><text class="c xs b" x="250" y="467">Coordinator · 22</text></a>
+  <a href="docs/05-senior-nm/23-nm-timing.html"><rect class="svc" x="330" y="448" width="140" height="30" rx="6"/><text class="c xs b" x="400" y="467">Timing analysis · 23</text></a>
+  <a href="docs/05-senior-nm/24-ethernet-pn.html"><rect class="svc" x="480" y="448" width="140" height="30" rx="6"/><text class="c xs b" x="550" y="467">Ethernet &amp; PN · 24</text></a>
+  <a href="docs/05-senior-nm/25-robustness-validation.html"><rect class="svc" x="630" y="448" width="140" height="30" rx="6"/><text class="c xs b" x="700" y="467">Robustness &amp; V&amp;V · 25</text></a>
+  <rect class="hw" x="20" y="498" width="760" height="32" rx="8"/><text class="c s b" x="400" y="519">Microcontroller · CAN / LIN / FlexRay / Ethernet controllers &amp; transceivers</text>
 </svg>
-<figcaption><b>Figure 0.2 — Module map.</b> Every box links to the chapter that explains it (numbers = chapter). Left: the data path; right: the modules that decide whether and when communication happens. Colors follow the layer colors used in all diagrams.</figcaption>
+<figcaption><b>Figure 0.2 — Module map.</b> Every box links to the chapter that explains it (numbers = chapter). Left: the data path; right: the modules that decide whether and when communication happens; bottom: the senior track, which looks at network management across the whole vehicle. Colors follow the layer colors used in all diagrams.</figcaption>
 </figure>
 
 <h3 id="legend">Diagram color legend</h3>
@@ -157,11 +165,21 @@
   </ol>
 </div>
 <div class="phase-block" id="phase-4">
-  <div class="phase-head"><span class="ph-num ph4">4</span><div><h3>Phase 4 · Practice</h3><p>Configuration workflow, debugging, labs, projects and interview prep</p></div><span class="ph-meta">Weeks 14–16+ · 3 chapters · 5 schemas</span></div>
+  <div class="phase-head"><span class="ph-num ph4">4</span><div><h3>Phase 4 · Practice</h3><p>Configuration workflow, debugging, labs, projects and interview prep</p></div><span class="ph-meta">Weeks 14–16 · 3 chapters · 5 schemas</span></div>
   <ol class="toc-chapters">
     <li><span class="cn">18</span><div><a class="ct" href="docs/04-practice/18-configuration.html">Configuration Workflow</a><span class="done-mark" data-done-for="18" style="display:none">✓ completed</span></div><span class="cd">Step-by-step workflow to configure an AUTOSAR CAN communication stack and network management, with init order, BswM rules, scheduling and cross-module consistency checks.</span><span class="cs"><a href="docs/04-practice/18-configuration.html#flow">1. The workflow at a glance</a><a href="docs/04-practice/18-configuration.html#inputs">2. Inputs you must collect first</a><a href="docs/04-practice/18-configuration.html#steps">3. Configuration steps (bottom-up)</a><a href="docs/04-practice/18-configuration.html#init">4. Initialization order</a><a href="docs/04-practice/18-configuration.html#bswm">5. BswM rules for communication</a><a href="docs/04-practice/18-configuration.html#schedule">6. Main function scheduling</a><a href="docs/04-practice/18-configuration.html#consistency">7. Cross-module consistency checks</a><a href="docs/04-practice/18-configuration.html#bringup">8. First bring-up checklist</a><a class="fig" href="docs/04-practice/18-configuration.html#fig-18-1">Fig 18.1</a><a class="fig" href="docs/04-practice/18-configuration.html#fig-18-2">Fig 18.2</a></span></li>
     <li><span class="cn">19</span><div><a class="ct" href="docs/04-practice/19-debugging.html">Debugging, Testing &amp; Pitfalls</a><span class="done-mark" data-done-for="19" style="display:none">✓ completed</span></div><span class="cd">Systematic debugging of AUTOSAR communication and network management: debugging ladder, annotated traces, symptom tables, NM test cases and common pitfalls.</span><span class="cs"><a href="docs/04-practice/19-debugging.html#ladder">1. The debugging ladder</a><a href="docs/04-practice/19-debugging.html#trace">2. Reading a trace</a><a href="docs/04-practice/19-debugging.html#symptoms">3. Symptom → cause table</a><a href="docs/04-practice/19-debugging.html#breakpoints">4. Where to put breakpoints</a><a href="docs/04-practice/19-debugging.html#tests">5. A minimal NM test suite</a><a href="docs/04-practice/19-debugging.html#pitfalls">6. Top 10 pitfalls (learned the hard way)</a><a class="fig" href="docs/04-practice/19-debugging.html#fig-19-1">Fig 19.1</a><a class="fig" href="docs/04-practice/19-debugging.html#fig-19-2">Fig 19.2</a></span></li>
     <li><span class="cn">20</span><div><a class="ct" href="docs/04-practice/20-labs.html">Hands-on Labs &amp; Interview Prep</a><span class="done-mark" data-done-for="20" style="display:none">✓ completed</span></div><span class="cd">Hands-on labs for signal packing, CanTp, CanNm simulation and a live NM monitor, capstone projects, a 16-week study plan and interview questions.</span><span class="cs"><a href="docs/04-practice/20-labs.html#setup">1. Lab environment</a><a href="docs/04-practice/20-labs.html#lab1">2. Lab 1 — Signal packing (COM internals)</a><a href="docs/04-practice/20-labs.html#lab2">3. Lab 2 — CanTp segmentation</a><a href="docs/04-practice/20-labs.html#lab3">4. Lab 3 — CanNm simulator</a><a href="docs/04-practice/20-labs.html#lab4">5. Lab 4 — Live NM monitor</a><a href="docs/04-practice/20-labs.html#projects">6. Capstone project ideas</a><a href="docs/04-practice/20-labs.html#plan">7. A 16-week study plan</a><a href="docs/04-practice/20-labs.html#interview">8. Interview questions</a><a href="docs/04-practice/20-labs.html#next">9. Where to go next</a><a class="fig" href="docs/04-practice/20-labs.html#fig-20-1">Fig 20.1</a></span></li>
+  </ol>
+</div>
+<div class="phase-block" id="phase-5">
+  <div class="phase-head"><span class="ph-num ph6">5</span><div><h3>Phase 5 · Senior Network Management</h3><p>NM architecture and concept design, coordinators, timing analysis, Ethernet/TC10 and system-level PN, robustness and validation</p></div><span class="ph-meta">Weeks 17–22 · 5 chapters · 15 schemas</span></div>
+  <ol class="toc-chapters">
+    <li><span class="cn">21</span><div><a class="ct" href="docs/05-senior-nm/21-nm-architecture.html">NM Architecture &amp; Concept Design</a><span class="done-mark" data-done-for="21" style="display:none">✓ completed</span></div><span class="cd">Senior-level network management: deriving NM clusters from E/E architectures, vehicle power modes, wake-up and keep-awake reasons, quiescent-current budgets and writing the NM specification.</span><span class="cs"><a href="docs/05-senior-nm/21-nm-architecture.html#role">1. What changes at senior level</a><a href="docs/05-senior-nm/21-nm-architecture.html#ee">2. E/E architecture shapes the NM topology</a><a href="docs/05-senior-nm/21-nm-architecture.html#power-modes">3. Vehicle power modes</a><a href="docs/05-senior-nm/21-nm-architecture.html#wakeup">4. Wake-up sources, wake-up reasons and keep-awake reasons</a><a href="docs/05-senior-nm/21-nm-architecture.html#budget">5. Quiescent-current and wake-up budgets</a><a href="docs/05-senior-nm/21-nm-architecture.html#spec">6. Writing the NM specification</a><a href="docs/05-senior-nm/21-nm-architecture.html#review">7. Reviewing a supplier's NM configuration</a><a class="fig" href="docs/05-senior-nm/21-nm-architecture.html#fig-21-1">Fig 21.1</a><a class="fig" href="docs/05-senior-nm/21-nm-architecture.html#fig-21-2">Fig 21.2</a><a class="fig" href="docs/05-senior-nm/21-nm-architecture.html#fig-21-3">Fig 21.3</a></span></li>
+    <li><span class="cn">22</span><div><a class="ct" href="docs/05-senior-nm/22-nm-coordinator.html">NM Coordinator &amp; Coordinated Shutdown</a><span class="done-mark" data-done-for="22" style="display:none">✓ completed</span></div><span class="cd">How AUTOSAR NM coordinators synchronize the shutdown of several clusters: remote sleep indication, shutdown delays, NmGlobalCoordinatorTime, multiple coordinators, the CSR bit and gateway design patterns.</span><span class="cs"><a href="docs/05-senior-nm/22-nm-coordinator.html#why">1. Why gateways need coordination</a><a href="docs/05-senior-nm/22-nm-coordinator.html#algorithm">2. The coordinator algorithm</a><a href="docs/05-senior-nm/22-nm-coordinator.html#remote-sleep">3. Remote sleep indication — the coordinator's eyes</a><a href="docs/05-senior-nm/22-nm-coordinator.html#multi">4. Multiple coordinators and the CSR bit</a><a href="docs/05-senior-nm/22-nm-coordinator.html#sleep-master">5. Sleep masters and synchronizing networks</a><a href="docs/05-senior-nm/22-nm-coordinator.html#params">6. Configuration parameters</a><a href="docs/05-senior-nm/22-nm-coordinator.html#patterns">7. Gateway design patterns</a><a href="docs/05-senior-nm/22-nm-coordinator.html#debug">8. Debugging coordinator problems</a><a class="fig" href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-1">Fig 22.1</a><a class="fig" href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-2">Fig 22.2</a><a class="fig" href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-3">Fig 22.3</a></span></li>
+    <li><span class="cn">23</span><div><a class="ct" href="docs/05-senior-nm/23-nm-timing.html">NM Timing Analysis &amp; Parameter Engineering</a><span class="done-mark" data-done-for="23" style="display:none">✓ completed</span></div><span class="cd">Deriving NM parameters from requirements: timer quantization, shutdown windows, wake-up latency chains, NM bus load, spurious wake-up cost, with an interactive NM timing calculator.</span><span class="cs"><a href="docs/05-senior-nm/23-nm-timing.html#requirements">1. Start from requirements, not from defaults</a><a href="docs/05-senior-nm/23-nm-timing.html#quantization">2. Timer quantization and jitter</a><a href="docs/05-senior-nm/23-nm-timing.html#shutdown">3. Shutdown windows</a><a href="docs/05-senior-nm/23-nm-timing.html#nm-timeout">4. Choosing NM-Timeout</a><a href="docs/05-senior-nm/23-nm-timing.html#wake-latency">5. The wake-up latency chain</a><a href="docs/05-senior-nm/23-nm-timing.html#busload">6. NM bus load</a><a href="docs/05-senior-nm/23-nm-timing.html#calculator">7. NM timing calculator</a><a href="docs/05-senior-nm/23-nm-timing.html#worksheet">8. Parameter worksheet</a><a class="fig" href="docs/05-senior-nm/23-nm-timing.html#fig-23-1">Fig 23.1</a><a class="fig" href="docs/05-senior-nm/23-nm-timing.html#fig-23-2">Fig 23.2</a><a class="fig" href="docs/05-senior-nm/23-nm-timing.html#fig-23-3">Fig 23.3</a></span></li>
+    <li><span class="cn">24</span><div><a class="ct" href="docs/05-senior-nm/24-ethernet-pn.html">Ethernet NM, TC10 &amp; Advanced Partial Networking</a><span class="done-mark" data-done-for="24" style="display:none">✓ completed</span></div><span class="cd">Senior-level Ethernet network management and partial networking: UdpNm, EthSM, OPEN Alliance TC10 sleep/wake-up, switch port groups, PNC gateways with ERA/EIRA, synchronized PNC shutdown and PN learning.</span><span class="cs"><a href="docs/05-senior-nm/24-ethernet-pn.html#ethernet">1. What changes on Ethernet</a><a href="docs/05-senior-nm/24-ethernet-pn.html#udpnm">2. UdpNm and EthSM</a><a href="docs/05-senior-nm/24-ethernet-pn.html#tc10">3. TC10 sleep and wake-up</a><a href="docs/05-senior-nm/24-ethernet-pn.html#switch">4. Switches, port groups and link-level PN</a><a href="docs/05-senior-nm/24-ethernet-pn.html#pnc-gateway">5. Partial networking at system scale</a><a href="docs/05-senior-nm/24-ethernet-pn.html#sync-pnc">6. Synchronized PNC shutdown</a><a href="docs/05-senior-nm/24-ethernet-pn.html#learning">7. PN learning and dynamic PNC mapping</a><a href="docs/05-senior-nm/24-ethernet-pn.html#checklist">8. Review checklist for a vehicle PN concept</a><a class="fig" href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-1">Fig 24.1</a><a class="fig" href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-2">Fig 24.2</a><a class="fig" href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-3">Fig 24.3</a></span></li>
+    <li><span class="cn">25</span><div><a class="ct" href="docs/05-senior-nm/25-robustness-validation.html">Robustness, Field Issues &amp; Validation</a><span class="done-mark" data-done-for="25" style="display:none">✓ completed</span></div><span class="cd">Senior-level NM robustness: failure modes, shutdown race conditions, battery-drain root-cause analysis, field diagnostics, security and safety aspects, validation strategy, test benches and design-review questions.</span><span class="cs"><a href="docs/05-senior-nm/25-robustness-validation.html#fmea">1. Failure modes of network management</a><a href="docs/05-senior-nm/25-robustness-validation.html#races">2. Race conditions at the edge of sleep</a><a href="docs/05-senior-nm/25-robustness-validation.html#drain">3. Root-causing battery drain</a><a href="docs/05-senior-nm/25-robustness-validation.html#field">4. Making NM diagnosable in the field</a><a href="docs/05-senior-nm/25-robustness-validation.html#security">5. NM as an attack surface</a><a href="docs/05-senior-nm/25-robustness-validation.html#safety">6. Safety interplay</a><a href="docs/05-senior-nm/25-robustness-validation.html#validation">7. Validation strategy</a><a href="docs/05-senior-nm/25-robustness-validation.html#migration">8. Interoperability and migration</a><a class="fig" href="docs/05-senior-nm/25-robustness-validation.html#fig-25-1">Fig 25.1</a><a class="fig" href="docs/05-senior-nm/25-robustness-validation.html#fig-25-2">Fig 25.2</a><a class="fig" href="docs/05-senior-nm/25-robustness-validation.html#fig-25-3">Fig 25.3</a></span></li>
   </ol>
 </div>
 <div class="phase-block" id="phase-a">
@@ -232,6 +250,21 @@
 <tr><td>19.1</td><td><a href="docs/04-practice/19-debugging.html#fig-19-1">The debugging ladder</a></td><td><a href="docs/04-practice/19-debugging.html">19 · Debugging, Testing &amp; Pitfalls</a></td></tr>
 <tr><td>19.2</td><td><a href="docs/04-practice/19-debugging.html#fig-19-2">An annotated trace</a></td><td><a href="docs/04-practice/19-debugging.html">19 · Debugging, Testing &amp; Pitfalls</a></td></tr>
 <tr><td>20.1</td><td><a href="docs/04-practice/20-labs.html#fig-20-1">Lab setup</a></td><td><a href="docs/04-practice/20-labs.html">20 · Hands-on Labs &amp; Interview Prep</a></td></tr>
+<tr><td>21.1</td><td><a href="docs/05-senior-nm/21-nm-architecture.html#fig-21-1">Zonal architecture and its NM topology</a></td><td><a href="docs/05-senior-nm/21-nm-architecture.html">21 · NM Architecture &amp; Concept Design</a></td></tr>
+<tr><td>21.2</td><td><a href="docs/05-senior-nm/21-nm-architecture.html#fig-21-2">Vehicle power modes (example)</a></td><td><a href="docs/05-senior-nm/21-nm-architecture.html">21 · NM Architecture &amp; Concept Design</a></td></tr>
+<tr><td>21.3</td><td><a href="docs/05-senior-nm/21-nm-architecture.html#fig-21-3">Example quiescent-current budget</a></td><td><a href="docs/05-senior-nm/21-nm-architecture.html">21 · NM Architecture &amp; Concept Design</a></td></tr>
+<tr><td>22.1</td><td><a href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-1">Coordinated shutdown of three clusters</a></td><td><a href="docs/05-senior-nm/22-nm-coordinator.html">22 · NM Coordinator &amp; Coordinated Shutdown</a></td></tr>
+<tr><td>22.2</td><td><a href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-2">Coordinator states (simplified view)</a></td><td><a href="docs/05-senior-nm/22-nm-coordinator.html">22 · NM Coordinator &amp; Coordinated Shutdown</a></td></tr>
+<tr><td>22.3</td><td><a href="docs/05-senior-nm/22-nm-coordinator.html#fig-22-3">Coordinators sharing a cluster</a></td><td><a href="docs/05-senior-nm/22-nm-coordinator.html">22 · NM Coordinator &amp; Coordinated Shutdown</a></td></tr>
+<tr><td>23.1</td><td><a href="docs/05-senior-nm/23-nm-timing.html#fig-23-1">Timer quantization</a></td><td><a href="docs/05-senior-nm/23-nm-timing.html">23 · NM Timing Analysis &amp; Parameter Engineering</a></td></tr>
+<tr><td>23.2</td><td><a href="docs/05-senior-nm/23-nm-timing.html#fig-23-2">Shutdown window and minimum awake time</a></td><td><a href="docs/05-senior-nm/23-nm-timing.html">23 · NM Timing Analysis &amp; Parameter Engineering</a></td></tr>
+<tr><td>23.3</td><td><a href="docs/05-senior-nm/23-nm-timing.html#fig-23-3">Wake-up latency budget</a></td><td><a href="docs/05-senior-nm/23-nm-timing.html">23 · NM Timing Analysis &amp; Parameter Engineering</a></td></tr>
+<tr><td>24.1</td><td><a href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-1">Sleep and wake-up across an Ethernet switch (TC10 principle)</a></td><td><a href="docs/05-senior-nm/24-ethernet-pn.html">24 · Ethernet NM, TC10 &amp; Advanced Partial Networking</a></td></tr>
+<tr><td>24.2</td><td><a href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-2">A PNC gateway at work</a></td><td><a href="docs/05-senior-nm/24-ethernet-pn.html">24 · Ethernet NM, TC10 &amp; Advanced Partial Networking</a></td></tr>
+<tr><td>24.3</td><td><a href="docs/05-senior-nm/24-ethernet-pn.html#fig-24-3">Releasing a PNC across hops</a></td><td><a href="docs/05-senior-nm/24-ethernet-pn.html">24 · Ethernet NM, TC10 &amp; Advanced Partial Networking</a></td></tr>
+<tr><td>25.1</td><td><a href="docs/05-senior-nm/25-robustness-validation.html#fig-25-1">Race windows during shutdown</a></td><td><a href="docs/05-senior-nm/25-robustness-validation.html">25 · Robustness, Field Issues &amp; Validation</a></td></tr>
+<tr><td>25.2</td><td><a href="docs/05-senior-nm/25-robustness-validation.html#fig-25-2">Battery-drain decision tree</a></td><td><a href="docs/05-senior-nm/25-robustness-validation.html">25 · Robustness, Field Issues &amp; Validation</a></td></tr>
+<tr><td>25.3</td><td><a href="docs/05-senior-nm/25-robustness-validation.html#fig-25-3">NM test bench</a></td><td><a href="docs/05-senior-nm/25-robustness-validation.html">25 · Robustness, Field Issues &amp; Validation</a></td></tr>
 </tbody></table></div>
 <!--FIGURES:END-->
 
@@ -248,6 +281,7 @@
 │   ├── <span class="dir">02-comstack/</span>                <span class="cm">ch 06–12: overview, Can/CanIf, PduR, COM, CanTp, LIN/FR/ETH, advanced</span>
 │   ├── <span class="dir">03-network-management/</span>      <span class="cm">ch 13–17: concepts, ComM, CanNm, CanSM &amp; wake-up, partial networking</span>
 │   ├── <span class="dir">04-practice/</span>                <span class="cm">ch 18–20: configuration, debugging, labs &amp; interview prep</span>
+│   ├── <span class="dir">05-senior-nm/</span>               <span class="cm">ch 21–25: NM architecture, coordinator, timing, Ethernet &amp; PN, validation</span>
 │   └── <span class="dir">appendix/</span>                   <span class="cm">glossary, resources &amp; specifications</span>
 └── <span class="dir">labs/</span>
     ├── <span class="dir">lab01_signal_packing/</span>       <span class="cm">signal_packing.c / .py  — COM-style packing</span>
