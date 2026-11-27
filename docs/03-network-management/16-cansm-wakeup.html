@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>16 · CanSM, Bus-Off &amp; Wake-up — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR CAN State Manager, bus-off recovery, wake-up detection and validation with EcuM, and the complete startup and shutdown sequences.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="16">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 16</span> Phase 3 · Network Management</div>
+  <h1>CanSM, Bus-Off &amp; Wake-up</h1>
+  <p class="lead">CanSM turns ComM's wishes into controller and transceiver states and survives bus-off. EcuM decides whether a wake-up was real. Together they write the opening and closing scenes of every network session.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Advanced</b></span>
+    <span class="meta">⏱ <b>8–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 07, 13–15</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Describe CanSM states and the steps of each mode change</li>
+    <li>Configure and explain two-level bus-off recovery</li>
+    <li>Explain wake-up detection, validation and sources in EcuM</li>
+    <li>Walk through the full wake-up → full communication sequence</li>
+    <li>Describe the shutdown path back to sleep</li>
+    <li>Debug typical bus-off and wake-up problems</li>
+  </ul>
+</div>
+
+<h2 id="cansm">1. CanSM — CAN State Manager</h2>
+<p>CanSM manages each CAN network (ComM channel) on the hardware level. It receives <code>CanSM_RequestComMode(Network, ComMode)</code> from ComM and executes a fixed <em>sequence</em> of CanIf calls, waiting for each confirmation (<code>CanSM_ControllerModeIndication</code>, <code>CanSM_TransceiverModeIndication</code>). When the target is reached, it reports back with <code>ComM_BusSM_ModeIndication()</code> and informs BswM with <code>BswM_CanSM_CurrentState()</code>.</p>
+
+<figure class="figure" id="fig-16-1">
+<svg class="dg" viewBox="0 0 780 318" role="img" aria-label="Simplified CanSM state machine">
+  <rect class="hw" x="30" y="96" width="170" height="60" rx="12"/><text class="c b" x="115" y="122">NOCOM</text><text class="c xs" x="115" y="140">controller asleep/stopped</text>
+  <rect class="svc" x="30" y="214" width="170" height="56" rx="12"/><text class="c b" x="115" y="238">WUVALIDATION</text><text class="c xs" x="115" y="255">controller on, PDUs offline</text>
+  <rect class="ecua" x="300" y="30" width="200" height="190" rx="14"/><text class="c b" x="400" y="52">FULLCOM</text>
+  <rect class="n" x="318" y="66" width="164" height="34" rx="6"/><text class="c xs b" x="400" y="87">BUS_OFF_CHECK</text>
+  <rect class="n" x="318" y="116" width="164" height="34" rx="6"/><text class="c xs b" x="400" y="137">NO_BUS_OFF</text>
+  <rect class="mcal" x="318" y="166" width="164" height="40" rx="6"/><text class="c xs b" x="400" y="183">BUS-OFF RECOVERY</text><text class="c xs" x="400" y="197">wait L1/L2 · restart CC</text>
+  <path class="ln" d="M400,100 V114" marker-end="url(#arw)"/><path class="lnR" d="M470,150 V164" marker-end="url(#arwR)"/><path class="ln" d="M330,166 V102" marker-end="url(#arw)"/>
+  <rect class="rte" x="590" y="96" width="170" height="60" rx="12"/><text class="c b" x="675" y="122">SILENTCOM</text><text class="c xs" x="675" y="140">Rx only (TX_OFFLINE)</text>
+  <path class="lnP" d="M200,108 H298" marker-end="url(#arwP)"/><text class="xs b" x="206" y="88" style="fill:var(--d-nm-s)">FULL requested</text><text class="xs" x="206" y="100">PRE_FULLCOM</text>
+  <path class="ln" d="M298,144 H202" marker-end="url(#arw)"/><text class="xs" x="206" y="160">NO requested</text><text class="xs" x="206" y="172">PRE_NOCOM</text>
+  <path class="ln" d="M500,108 H588" marker-end="url(#arw)"/><text class="xs" x="506" y="100">SILENT req.</text>
+  <path class="ln" d="M588,144 H502" marker-end="url(#arw)"/><text class="xs" x="506" y="160">FULL req.</text>
+  <text class="xs" x="590" y="176">NO requested → PRE_NOCOM</text><text class="xs" x="590" y="189">→ NOCOM (same sequence)</text>
+  <path class="lnA" d="M90,156 V212" marker-end="url(#arwA)"/><text class="e xs" x="84" y="186">StartWakeUp-</text><text class="e xs" x="84" y="198">Source()</text>
+  <path class="ln" d="M140,212 V158" marker-end="url(#arw)"/><text class="xs" x="146" y="186">StopWakeUp-</text><text class="xs" x="146" y="198">Source()</text>
+  <path class="lnP" d="M200,240 C250,240 270,200 298,190" marker-end="url(#arwP)"/>
+  <text class="xs" x="30" y="294">Sequence details:  PRE_FULLCOM = trcv NORMAL → CC STOPPED → CC STARTED → PDU ONLINE</text>
+  <text class="xs" x="30" y="308">PRE_NOCOM = PDU OFFLINE → CC STOPPED → CC SLEEP → trcv STANDBY/SLEEP · (CC = CAN controller)</text>
+</svg>
+<figcaption><b>Figure 16.1 — CanSM state machine (simplified).</b> Each arrow is executed as a sequence of CanIf calls with confirmations and a retry/timeout (<code>CanSMModeRequestRepetitionTime</code>, <code>CanSMModeRequestRepetitionMax</code>). Bus-off handling lives inside FULLCOM. Newer releases add sub-states for baud-rate change and partial-network transceiver handling.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Target mode</th><th>CanSM sequence (via CanIf)</th><th>Result reported</th></tr></thead>
+<tbody>
+<tr><td><code>COMM_FULL_COMMUNICATION</code></td><td><code>CanIf_SetTrcvMode(NORMAL)</code> → <code>CanIf_SetControllerMode(STOPPED)</code> → <code>…(STARTED)</code> → <code>CanIf_SetPduMode(ONLINE)</code></td><td><code>ComM_BusSM_ModeIndication(FULL)</code>, <code>BswM_CanSM_CurrentState(CANSM_BSWM_FULL_COMMUNICATION)</code></td></tr>
+<tr><td><code>COMM_SILENT_COMMUNICATION</code></td><td><code>CanIf_SetPduMode(TX_OFFLINE)</code></td><td>SILENT</td></tr>
+<tr><td><code>COMM_NO_COMMUNICATION</code></td><td><code>CanIf_SetPduMode(OFFLINE)</code> → controller <code>STOPPED</code> → <code>SLEEP</code> → <code>CanIf_SetTrcvMode(STANDBY)</code> (or SLEEP)</td><td>NO</td></tr>
+</tbody></table></div>
+
+<h2 id="busoff">2. Bus-off recovery</h2>
+<p>When the Can driver detects bus-off, the controller is stopped by hardware/driver and <code>CanIf_ControllerBusOff()</code> → <code>CanSM_ControllerBusOff()</code> is called. CanSM then:</p>
+<ol class="steps">
+  <li><strong>Reports</strong> bus-off: <code>BswM_CanSM_CurrentState(CANSM_BSWM_BUS_OFF)</code> and ComM mode SILENT (application Tx is not possible).</li>
+  <li><strong>Waits</strong> the recovery time: <code>CanSMBorTimeL1</code> (fast, e.g. 10–100 ms) for the first <code>CanSMBorCounterL1ToL2</code> bus-offs, afterwards <code>CanSMBorTimeL2</code> (slow, e.g. 200 ms – 1 s) to avoid flooding a broken bus.</li>
+  <li><strong>Restarts</strong> the controller (<code>STARTED</code>) and enables transmission again (PDU mode ONLINE).</li>
+  <li><strong>Checks success</strong>: if no new bus-off occurs and a Tx confirmation arrives within <code>CanSMBorTimeTxEnsured</code> (or via <code>CanIf_GetTxConfirmationState</code> polling), recovery is complete: counter reset, ComM back to FULL, Dem event <code>CANSM_E_BUS_OFF</code> passed.</li>
+</ol>
+
+<figure class="figure" id="fig-16-2">
+<svg class="dg" viewBox="0 0 800 230" role="img" aria-label="Bus-off recovery timeline with fast and slow recovery">
+  <g class="s b"><text x="10" y="64">Controller</text><text x="10" y="114">Bus-off counter</text><text x="10" y="164">Reported mode</text></g>
+  <rect class="ecua" x="110" y="50" width="30" height="22"/>
+  <rect class="mcal" x="140" y="50" width="50" height="22"/><rect class="ecua" x="190" y="50" width="40" height="22"/>
+  <rect class="mcal" x="230" y="50" width="50" height="22"/><rect class="ecua" x="280" y="50" width="40" height="22"/>
+  <rect class="mcal" x="320" y="50" width="50" height="22"/><rect class="ecua" x="370" y="50" width="40" height="22"/>
+  <rect class="mcal" x="410" y="50" width="220" height="22"/><rect class="ecua" x="630" y="50" width="160" height="22"/>
+  <g class="c xs b"><text x="165" y="65">L1</text><text x="255" y="65">L1</text><text x="345" y="65">L1</text><text x="520" y="65">L2 (slow)</text><text x="710" y="65">running</text></g>
+  <g class="fillR"><path d="M134,40 L146,40 L140,48 z"/><path d="M224,40 L236,40 L230,48 z"/><path d="M314,40 L326,40 L320,48 z"/><path d="M404,40 L416,40 L410,48 z"/></g>
+  <g class="c xs b" style="fill:var(--d-mcal-s)"><text x="140" y="34">BO</text><text x="230" y="34">BO</text><text x="320" y="34">BO</text><text x="410" y="34">BO</text></g>
+  <g class="c xs"><text x="190" y="88">restart</text><text x="280" y="88">restart</text><text x="370" y="88">restart</text><text x="630" y="88">restart</text></g>
+  <g class="c m"><text x="165" y="114">1</text><text x="255" y="114">2</text><text x="345" y="114">3</text><text x="520" y="114">4 → L2 (counter ≥ L1ToL2 = 3)</text><text x="740" y="114">0</text></g>
+  <rect class="nm" x="110" y="150" width="30" height="22"/><rect class="rte" x="140" y="150" width="560" height="22"/><rect class="nm" x="700" y="150" width="90" height="22"/>
+  <g class="c xs b"><text x="125" y="165">F</text><text x="420" y="165">SILENT — application frames cannot be sent; Dem: bus-off event reported</text><text x="745" y="165">FULL</text></g>
+  <path class="lnA" d="M630,190 H698" marker-start="url(#arwA)" marker-end="url(#arwA)"/><text class="c xs" x="664" y="206">TxEnsured</text>
+  <text class="xs" x="110" y="224">BO = bus-off detected · L1/L2 = CanSMBorTimeL1/L2 · recovery succeeds when a frame is confirmed within CanSMBorTimeTxEnsured</text>
+</svg>
+<figcaption><b>Figure 16.2 — Two-level bus-off recovery.</b> Fast retries catch transient disturbances quickly; slow retries keep a permanently faulty node from disturbing the bus too often. Times not to scale.</figcaption>
+</figure>
+
+<div class="callout pro"><div class="callout-title">In real projects — debugging bus-off</div>
+<ul>
+  <li><strong>Only our ECU goes bus-off:</strong> wrong baud rate/sample point, missing termination at our end, transceiver in wrong mode, Tx pin mux error.</li>
+  <li><strong>Bus-off right after wake-up:</strong> controller started before the transceiver reached NORMAL, or another node not yet awake so nobody ACKs our frames (ACK errors raise TEC — but only up to error-passive; true bus-off needs bit errors/CRC errors).</li>
+  <li><strong>Intermittent bus-off at high load:</strong> EMC, ground offset, stub lengths, two nodes using the same CAN ID with different data.</li>
+</ul></div>
+
+<h2 id="wakeup">3. Wake-up detection and validation</h2>
+<p><strong>EcuM</strong> manages <em>wake-up sources</em> (bit masks such as <code>ECUM_WKSOURCE_CAN_BODY</code>). Each source references a ComM channel and can require <strong>validation</strong>: a wake-up is only accepted if a real frame is received within <code>EcuMValidationTimeout</code>. This prevents a single EMC spike from keeping the ECU awake.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Step</th><th>API</th><th>Who</th></tr></thead>
+<tbody>
+<tr><td>Detect</td><td><code>EcuM_CheckWakeup(source)</code> → <code>CanIf_CheckWakeup()</code> → <code>CanTrcv_CheckWakeup()</code> / <code>Can_CheckWakeup()</code></td><td>Called from ISR or integration callout</td></tr>
+<tr><td>Record</td><td><code>EcuM_SetWakeupEvent(source)</code></td><td>Driver (via CanIf)</td></tr>
+<tr><td>Prepare validation</td><td><code>EcuM_StartWakeupSources()</code> → <code>CanSM_StartWakeUpSource(network)</code></td><td>EcuM callout</td></tr>
+<tr><td>Validate</td><td><code>EcuM_CheckValidation()</code> → <code>CanIf_CheckValidation(source)</code> — was a frame received?</td><td>EcuM callout</td></tr>
+<tr><td>Accept</td><td><code>EcuM_ValidateWakeupEvent(source)</code> → <code>ComM_EcuM_WakeUpIndication(channel)</code> (and BswM)</td><td>CanIf / EcuM</td></tr>
+<tr><td>Reject</td><td>Validation timeout → <code>EcuM_StopWakeupSources()</code> → <code>CanSM_StopWakeUpSource()</code> → back to sleep</td><td>EcuM</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-16-3">
+<svg class="dg" viewBox="0 0 790 470" role="img" aria-label="Wake-up sequence from transceiver to full communication">
+  <rect class="hw" x="20" y="10" width="100" height="34" rx="6"/><text class="c s b" x="70" y="31">CanTrcv / HW</text>
+  <rect class="svc" x="140" y="10" width="100" height="34" rx="6"/><text class="c s b" x="190" y="31">EcuM</text>
+  <rect class="ecua" x="270" y="10" width="100" height="34" rx="6"/><text class="c s b" x="320" y="31">CanIf / CanSM</text>
+  <rect class="nm" x="400" y="10" width="100" height="34" rx="6"/><text class="c s b" x="450" y="31">ComM</text>
+  <rect class="nm" x="530" y="10" width="100" height="34" rx="6"/><text class="c s b" x="580" y="31">Nm / CanNm</text>
+  <rect class="svc" x="660" y="10" width="110" height="34" rx="6"/><text class="c s b" x="715" y="31">BswM / COM</text>
+  <g class="life"><line x1="70" y1="44" x2="70" y2="460"/><line x1="190" y1="44" x2="190" y2="460"/><line x1="320" y1="44" x2="320" y2="460"/><line x1="450" y1="44" x2="450" y2="460"/><line x1="580" y1="44" x2="580" y2="460"/><line x1="715" y1="44" x2="715" y2="460"/></g>
+  <rect class="mcal" x="64" y="56" width="12" height="26" rx="2"/><text class="xs b" x="82" y="66" style="fill:var(--d-mcal-s)">WUP on bus</text><text class="xs" x="82" y="78">INH on → boot</text>
+  <g class="ln">
+    <path d="M70,100 H188" marker-end="url(#arw)"/>
+    <path d="M190,128 H318" marker-end="url(#arw)"/>
+    <path d="M190,196 H318" marker-end="url(#arw)"/>
+    <path d="M190,236 H318" marker-end="url(#arw)"/>
+    <path d="M190,300 H448" marker-end="url(#arw)"/>
+    <path d="M450,326 H322" marker-end="url(#arw)"/>
+    <path d="M450,382 H578" marker-end="url(#arw)"/>
+    <path d="M450,438 H713" marker-end="url(#arw)"/>
+  </g>
+  <g class="lnA dash">
+    <path d="M320,160 H192" marker-end="url(#arwA)"/>
+    <path d="M320,268 H192" marker-end="url(#arwA)"/>
+    <path d="M320,354 H448" marker-end="url(#arwA)"/>
+    <path d="M580,410 H452" marker-end="url(#arwA)"/>
+  </g>
+  <g class="m" style="font-size:10.5px">
+    <text x="76" y="94">EcuM_CheckWakeup()</text>
+    <text x="196" y="122">CanIf_CheckWakeup()</text>
+    <text x="196" y="154">EcuM_SetWakeupEvent()</text>
+    <text x="196" y="190">CanSM_StartWakeUpSource()</text>
+    <text x="196" y="230">CanIf_CheckValidation()</text>
+    <text x="196" y="262">EcuM_ValidateWakeupEvent()</text>
+    <text x="196" y="294">ComM_EcuM_WakeUpIndication()</text>
+    <text x="326" y="320">CanSM_RequestComMode(FULL)</text>
+    <text x="326" y="348">ComM_BusSM_ModeIndication(FULL)</text>
+    <text x="456" y="376">Nm_PassiveStartUp()</text>
+    <text x="456" y="404">ComM_Nm_NetworkMode()</text>
+    <text x="456" y="432">BswM_ComM_CurrentMode(FULL)</text>
+  </g>
+  <text class="xs" x="326" y="212">controller started, PDUs still offline</text>
+  <text class="xs" x="326" y="250">first frame received? → valid</text>
+  <text class="xs" x="586" y="392">CanNm: BSM → Repeat Message</text>
+  <text class="xs" x="600" y="456">→ Com_IpduGroupStart()</text>
+</svg>
+<figcaption><b>Figure 16.3 — From wake-up pattern to running communication.</b> Exact callout names vary by EcuM variant and vendor, but the sequence is always: detect → set event → validate → indicate to ComM → CanSM brings the bus up → NM joins the cluster → BswM starts the PDU groups.</figcaption>
+</figure>
+
+<h2 id="shutdown">4. Shutdown back to sleep</h2>
+<ol class="steps">
+  <li><strong>CanNm reaches Bus-Sleep</strong> → <code>Nm_BusSleepMode()</code> → <code>ComM_Nm_BusSleepMode()</code>.</li>
+  <li><strong>ComM</strong> requests NO_COM → <strong>CanSM</strong> runs PRE_NOCOM (PDUs offline, controller sleep, transceiver standby/sleep) and confirms.</li>
+  <li><strong>BswM</strong> sees all channels in NO_COM (and no other run requests) → stops I-PDU groups, then triggers EcuM shutdown (e.g. <code>EcuM_GoDownHaltPoll()</code> / <code>EcuM_GoToSelectedShutdownTarget()</code> in EcuM Flex).</li>
+  <li><strong>EcuM</strong> enables wake-up sources and enters the shutdown target: SLEEP (MCU low power, RAM kept) or OFF (transceiver SLEEP → INH off → no supply).</li>
+  <li>Any wake-up event restarts the cycle at <a href="#wakeup">Section 3</a>.</li>
+</ol>
+
+<div class="callout warn"><div class="callout-title">Race conditions at the edge of sleep</div>
+<p>A wake-up can arrive while the ECU is half-way into sleep (e.g. after CanNm entered Bus-Sleep but before the transceiver is in standby). Robust integrations re-check pending wake-up events just before the final sleep step (EcuM does this when configured correctly) — otherwise the wake-up is lost and the ECU sleeps while the rest of the vehicle is awake. Always test “wake-up during shutdown” with a bus simulation at many different delays.</p></div>
+
+<h2 id="config">5. Configuration checklist</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Module</th><th>Parameters</th></tr></thead>
+<tbody>
+<tr><td>CanSM</td><td><code>CanSMBorTimeL1</code>, <code>CanSMBorTimeL2</code>, <code>CanSMBorCounterL1ToL2</code>, <code>CanSMBorTimeTxEnsured</code>, <code>CanSMBorTxConfirmationPolling</code>, <code>CanSMModeRequestRepetitionMax/Time</code>, network ↔ ComM channel, controllers, transceiver, Dem event refs</td></tr>
+<tr><td>EcuM</td><td>Wake-up sources (bit, ComM channel ref, validation timeout, polling), sleep modes, shutdown targets, callouts</td></tr>
+<tr><td>CanIf / CanTrcv</td><td>Wake-up support, <code>CanIfPublicWakeupCheckValidSupport</code>, transceiver wake-up mode</td></tr>
+<tr><td>BswM</td><td>Rules on CanSM/ComM/EcuM modes → action lists (PDU groups, EcuM run requests, Nm enable)</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why does CanSM use two different bus-off recovery times?</summary><div><p>L1 (short) quickly recovers from transient faults; after several consecutive bus-offs L2 (long) reduces the disturbance a permanently faulty node causes to the rest of the network.</p></div></details>
+  <details><summary>What does wake-up validation protect against?</summary><div><p>Spurious wake-ups (EMC, glitches) — without validation the ECU would wake fully, run until its timeouts expire, and drain the battery if it happens repeatedly.</p></div></details>
+  <details><summary>Which ComM mode is reported during bus-off and why?</summary><div><p>SILENT communication: the controller can't transmit; reception may resume after restart. Applications see that communication is not fully available.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>CanSM executes ComM modes as CanIf sequences (trcv, controller, PDU mode) and confirms them.</li>
+    <li>Bus-off recovery: L1 fast retries, then L2 slow retries; success = Tx confirmed within TxEnsured.</li>
+    <li>EcuM detects and validates wake-ups; ComM is informed only for validated events.</li>
+    <li>Shutdown: CanNm Bus-Sleep → ComM NO_COM → CanSM PRE_NOCOM → BswM/EcuM sleep or off.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

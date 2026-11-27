@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glossary — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Glossary of AUTOSAR communication stack and network management terms and abbreviations.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="A">
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Appendix A</span> Reference</div>
+  <h1>Glossary</h1>
+  <p class="lead">Every abbreviation and term used in this roadmap, in one place. Type to filter; the chapter number tells you where the term is explained in depth.</p>
+</div>
+
+<input class="glossary-filter" id="gfilter" type="search" placeholder="Filter terms, e.g. “NM”, “PDU”, “wake”…" aria-label="Filter glossary">
+<nav class="letter-nav" aria-label="Jump to letter">
+  <a href="#g-a">A</a><a href="#g-b">B</a><a href="#g-c">C</a><a href="#g-d">D</a><a href="#g-e">E</a><a href="#g-f">F</a><a href="#g-h">H</a><a href="#g-i">I</a><a href="#g-k">K</a><a href="#g-l">L</a><a href="#g-m">M</a><a href="#g-n">N</a><a href="#g-o">O</a><a href="#g-p">P</a><a href="#g-r">R</a><a href="#g-s">S</a><a href="#g-t">T</a><a href="#g-u">U</a><a href="#g-v">V</a><a href="#g-w">W</a>
+</nav>
+
+<h2 id="g-a">A</h2>
+<dl class="glossary">
+<dt>Active Wake-up (AW)</dt><dd>The ECU itself requested the network (local reason). CanNm sets the AW bit in the Control Bit Vector. <span class="ref">Ch. 13, 15</span></dd>
+<dt>Adaptive Platform (AP)</dt><dd>AUTOSAR platform for high-performance microprocessors, C++, service-oriented and dynamically configured. <span class="ref">Ch. 2</span></dd>
+<dt>Application SWC</dt><dd>Hardware-independent software component implementing vehicle function logic. <span class="ref">Ch. 3</span></dd>
+<dt>ARXML</dt><dd>AUTOSAR XML exchange format for system descriptions, ECU extracts and ECU configuration. <span class="ref">Ch. 5</span></dd>
+<dt>AUTOSAR</dt><dd>AUTomotive Open System ARchitecture — a partnership that standardizes automotive software architecture, interfaces and methodology. <span class="ref">Ch. 2</span></dd>
+</dl>
+
+<h2 id="g-b">B</h2>
+<dl class="glossary">
+<dt>BasicCAN</dt><dd>Hardware object accepting a range of CAN IDs (Rx) or shared by several PDUs (Tx); needs software filtering/buffering in CanIf. <span class="ref">Ch. 7</span></dd>
+<dt>BS (Block Size)</dt><dd>ISO-TP Flow Control parameter: number of Consecutive Frames before the next Flow Control (0 = unlimited). <span class="ref">Ch. 10</span></dd>
+<dt>BSW</dt><dd>Basic Software — standardized infrastructure modules below the RTE (services, ECU abstraction, MCAL). <span class="ref">Ch. 2, 4</span></dd>
+<dt>BswM</dt><dd>BSW Mode Manager — rule-based arbitration of modes and execution of action lists (e.g. start I-PDU groups). <span class="ref">Ch. 13, 18</span></dd>
+<dt>BufReq_ReturnType</dt><dd>Return type of TP copy functions: BUFREQ_OK, BUFREQ_E_NOT_OK, BUFREQ_E_BUSY, BUFREQ_E_OVFL. <span class="ref">Ch. 8</span></dd>
+<dt>Bus-Off</dt><dd>CAN controller state after TEC &gt; 255; the node stops participating until recovered (CanSM). <span class="ref">Ch. 1, 16</span></dd>
+<dt>Bus-Sleep Mode (BSM)</dt><dd>CanNm state with no communication; the bus may be powered down. <span class="ref">Ch. 15</span></dd>
+</dl>
+
+<h2 id="g-c">C</h2>
+<dl class="glossary">
+<dt>CAN / CAN FD / CAN XL</dt><dd>Controller Area Network (ISO 11898); FD = Flexible Data-rate (up to 64 bytes, faster data phase); XL = up to 2048 bytes. <span class="ref">Ch. 1</span></dd>
+<dt>CanIf</dt><dd>CAN Interface — ECU abstraction module mapping PDUs to CAN IDs/hardware objects and controlling controller/transceiver/PDU modes. <span class="ref">Ch. 7</span></dd>
+<dt>CanNm</dt><dd>CAN Network Management — decentralized coordination of bus sleep/wake via NM PDUs. <span class="ref">Ch. 15</span></dd>
+<dt>CanSM</dt><dd>CAN State Manager — executes ComM modes on the CAN hardware and handles bus-off recovery. <span class="ref">Ch. 16</span></dd>
+<dt>CanTp</dt><dd>CAN Transport Protocol (ISO 15765-2) — segmentation/reassembly of large PDUs. <span class="ref">Ch. 10</span></dd>
+<dt>CanTrcv</dt><dd>CAN transceiver driver — transceiver modes (normal/standby/sleep), wake-up detection, selective wake-up. <span class="ref">Ch. 7</span></dd>
+<dt>CBV (Control Bit Vector)</dt><dd>Byte in the NM PDU with flags such as Repeat Message Request, Active Wake-up, Coordinator Sleep Ready and PNI. <span class="ref">Ch. 15</span></dd>
+<dt>CDD (Complex Device Driver)</dt><dd>Non-standardized module allowed to span all BSW layers and access hardware directly. <span class="ref">Ch. 4</span></dd>
+<dt>CF (Consecutive Frame)</dt><dd>ISO-TP frame carrying the next segment with a 4-bit sequence number. <span class="ref">Ch. 10</span></dd>
+<dt>Classic Platform (CP)</dt><dd>AUTOSAR platform for microcontrollers, C, static configuration — the subject of this roadmap. <span class="ref">Ch. 2</span></dd>
+<dt>Client-Server (C/S)</dt><dd>Port interface type for operation calls (sync/async) between SWCs or to services. <span class="ref">Ch. 3</span></dd>
+<dt>COM</dt><dd>Communication module — signal packing, transmission modes, deadline monitoring, I-PDU groups. <span class="ref">Ch. 9</span></dd>
+<dt>ComM</dt><dd>Communication Manager — collects communication requests per channel and decides NO/SILENT/FULL communication. <span class="ref">Ch. 14</span></dd>
+<dt>ComM user</dt><dd>Logical requester of communication (SWC function, CDD) mapped to channels/PNCs. <span class="ref">Ch. 14</span></dd>
+<dt>CompuMethod</dt><dd>Conversion between internal (raw) and physical values (factor, offset, text table). <span class="ref">Ch. 3</span></dd>
+<dt>Container PDU</dt><dd>IpduM PDU packing several contained PDUs with headers into one frame. <span class="ref">Ch. 12</span></dd>
+</dl>
+
+<h2 id="g-d">D</h2>
+<dl class="glossary">
+<dt>DBC</dt><dd>De-facto standard CAN database file format (messages, signals, attributes). <span class="ref">Ch. 1</span></dd>
+<dt>Dcm</dt><dd>Diagnostic Communication Manager — implements UDS services (DSL, DSD, DSP). <span class="ref">Ch. 10</span></dd>
+<dt>Deadline monitoring (DM)</dt><dd>COM supervision of reception (frame missing) or transmission (confirmation missing). <span class="ref">Ch. 9</span></dd>
+<dt>Dem / Det</dt><dd>Diagnostic Event Manager (production errors, DTCs) / Default Error Tracer (development errors). <span class="ref">Ch. 2</span></dd>
+<dt>DLC</dt><dd>Data Length Code — number of data bytes of a CAN frame. <span class="ref">Ch. 1, 7</span></dd>
+<dt>DoIP</dt><dd>Diagnostics over IP (ISO 13400). <span class="ref">Ch. 11</span></dd>
+</dl>
+
+<h2 id="g-e">E</h2>
+<dl class="glossary">
+<dt>E2E</dt><dd>End-to-End protection library (CRC, counter, Data ID) for functional safety. <span class="ref">Ch. 12</span></dd>
+<dt>ECU</dt><dd>Electronic Control Unit. <span class="ref">Ch. 1</span></dd>
+<dt>ECU Extract</dt><dd>Subset of the system description relevant for one ECU; main input of BSW configuration. <span class="ref">Ch. 5</span></dd>
+<dt>EcuC / ECUC values</dt><dd>ECU configuration: parameter values for all BSW modules, RTE and OS. <span class="ref">Ch. 5</span></dd>
+<dt>EcuM</dt><dd>ECU State Manager — startup, shutdown, sleep, wake-up sources and validation. <span class="ref">Ch. 13, 16</span></dd>
+<dt>EIRA / ERA</dt><dd>External and Internal Requests Aggregated / External Requests Aggregated — PNC request bit vectors for partial networking. <span class="ref">Ch. 17</span></dd>
+<dt>Exclusive area</dt><dd>Critical section of a BSW module, implemented by SchM (interrupt lock, resource, spinlock). <span class="ref">Ch. 4</span></dd>
+</dl>
+
+<h2 id="g-f">F</h2>
+<dl class="glossary">
+<dt>FF (First Frame)</dt><dd>ISO-TP frame starting a segmented message; contains the total length. <span class="ref">Ch. 10</span></dd>
+<dt>FC (Flow Control)</dt><dd>ISO-TP frame from the receiver: flow status (CTS/WAIT/OVFLW), block size, STmin. <span class="ref">Ch. 10</span></dd>
+<dt>FlexRay</dt><dd>Deterministic, time-triggered automotive bus (10 Mbit/s, two channels). <span class="ref">Ch. 11</span></dd>
+<dt>FullCAN</dt><dd>Hardware object dedicated to exactly one CAN ID. <span class="ref">Ch. 7</span></dd>
+</dl>
+
+<h2 id="g-h">H</h2>
+<dl class="glossary">
+<dt>Handle ID</dt><dd>Integer identifying a PDU within a module (<code>PduIdType</code>); generated symbolic names link modules. <span class="ref">Ch. 5</span></dd>
+<dt>HOH / HTH / HRH</dt><dd>Hardware Object Handle / Hardware Transmit Handle / Hardware Receive Handle — abstract mailboxes of the CAN controller. <span class="ref">Ch. 7</span></dd>
+</dl>
+
+<h2 id="g-i">I</h2>
+<dl class="glossary">
+<dt>I-PDU</dt><dd>Interaction-layer PDU — the PDU created by COM/Dcm and routed by PduR. <span class="ref">Ch. 6</span></dd>
+<dt>I-PDU group</dt><dd>Set of COM I-PDUs started/stopped together, typically by BswM. <span class="ref">Ch. 9</span></dd>
+<dt>Immediate NM transmission</dt><dd>Fast burst of NM PDUs after an active wake-up. <span class="ref">Ch. 15</span></dd>
+<dt>INH pin</dt><dd>Transceiver output switching the ECU's voltage regulator — off in transceiver sleep. <span class="ref">Ch. 7</span></dd>
+<dt>IpduM</dt><dd>I-PDU Multiplexer — multiplexed PDUs (selector field) and container PDUs. <span class="ref">Ch. 12</span></dd>
+</dl>
+
+<h2 id="g-k">K</h2>
+<dl class="glossary">
+<dt>KL15 / KL30</dt><dd>Ignition-switched supply / permanent battery supply (German “Klemme” = terminal). <span class="ref">Ch. 13</span></dd>
+</dl>
+
+<h2 id="g-l">L</h2>
+<dl class="glossary">
+<dt>L-PDU</dt><dd>Data-link layer PDU handled by CanIf/Can (payload + ID/DLC). <span class="ref">Ch. 6</span></dd>
+<dt>LdCom</dt><dd>Large Data COM — lightweight COM alternative for whole-PDU byte arrays. <span class="ref">Ch. 12</span></dd>
+<dt>LIN / LinIf / LinSM</dt><dd>Local Interconnect Network; its interface module (schedule tables, LinTp) and state manager. <span class="ref">Ch. 11</span></dd>
+</dl>
+
+<h2 id="g-m">M</h2>
+<dl class="glossary">
+<dt>Main function</dt><dd>Cyclically called function of a BSW module (<code>&lt;Ma&gt;_MainFunction</code>), scheduled by SchM. <span class="ref">Ch. 4, 6</span></dd>
+<dt>MCAL</dt><dd>Microcontroller Abstraction Layer — drivers for on-chip peripherals. <span class="ref">Ch. 4</span></dd>
+<dt>MDT</dt><dd>Minimum Delay Time — minimum time between two transmissions of the same I-PDU. <span class="ref">Ch. 9</span></dd>
+<dt>MemMap</dt><dd>Mechanism (<code>&lt;Ma&gt;_MemMap.h</code>) to place code/data into memory sections. <span class="ref">Ch. 2</span></dd>
+</dl>
+
+<h2 id="g-n">N</h2>
+<dl class="glossary">
+<dt>N-PDU</dt><dd>Network-layer PDU produced by a transport protocol (e.g. an ISO-TP frame). <span class="ref">Ch. 6, 10</span></dd>
+<dt>N_As … N_Cr</dt><dd>ISO-TP timers for sender/receiver supervision (A = acknowledge, B = block, C = consecutive). <span class="ref">Ch. 10</span></dd>
+<dt>NM</dt><dd>Network Management — coordinated sleep/wake-up of the ECUs of a network. <span class="ref">Ch. 13</span></dd>
+<dt>Nm (interface)</dt><dd>Generic NM module between ComM and bus NMs; also NM coordinator for gateways. <span class="ref">Ch. 15</span></dd>
+<dt>NM cluster</dt><dd>All NM nodes on one bus that coordinate sleep together. <span class="ref">Ch. 13</span></dd>
+<dt>NM coordinator</dt><dd>Gateway function synchronizing shutdown of several NM clusters. <span class="ref">Ch. 15</span></dd>
+<dt>NM PDU</dt><dd>Network management message: Source Node ID, Control Bit Vector, user data. <span class="ref">Ch. 15</span></dd>
+<dt>NM-Timeout</dt><dd>CanNm timer restarted by every NM PDU; its expiry in Ready Sleep leads to Prepare Bus-Sleep. <span class="ref">Ch. 15</span></dd>
+</dl>
+
+<h2 id="g-o">O</h2>
+<dl class="glossary">
+<dt>OSEK NM</dt><dd>Pre-AUTOSAR network management based on a logical token ring. <span class="ref">Ch. 13</span></dd>
+<dt>OS (AUTOSAR OS)</dt><dd>Static, priority-based RTOS derived from OSEK/VDX: tasks, ISRs, alarms, resources, schedule tables. <span class="ref">Ch. 4</span></dd>
+</dl>
+
+<h2 id="g-p">P</h2>
+<dl class="glossary">
+<dt>Partial Networking (PN)</dt><dd>Waking only the ECUs of requested Partial Network Clusters on an active bus. <span class="ref">Ch. 17</span></dd>
+<dt>Passive mode / passive startup</dt><dd>NM node that never sends NM PDUs / joining the network after being woken without an own request. <span class="ref">Ch. 14, 15</span></dd>
+<dt>PCI</dt><dd>Protocol Control Information — a layer's header (e.g. ISO-TP frame type, length, SN). <span class="ref">Ch. 6, 10</span></dd>
+<dt>PDU / SDU</dt><dd>Protocol Data Unit = SDU (payload from above) + PCI. <span class="ref">Ch. 6</span></dd>
+<dt>PduInfoType</dt><dd>AUTOSAR struct with pointer to data, meta data and length — passed through the ComStack. <span class="ref">Ch. 1</span></dd>
+<dt>PduR</dt><dd>PDU Router — routes PDUs between upper and lower modules; gateway, multicast. <span class="ref">Ch. 8</span></dd>
+<dt>PNC / PNI</dt><dd>Partial Network Cluster / Partial Network Information bit in the CBV. <span class="ref">Ch. 17</span></dd>
+<dt>Pre-compile / Link-time / Post-build</dt><dd>Configuration classes: when configuration values are fixed. <span class="ref">Ch. 2</span></dd>
+<dt>Prepare Bus-Sleep Mode (PBSM)</dt><dd>CanNm state in which all transmission stops while waiting for Wait Bus-Sleep Time. <span class="ref">Ch. 15</span></dd>
+</dl>
+
+<h2 id="g-r">R</h2>
+<dl class="glossary">
+<dt>Ready Sleep State (RSS)</dt><dd>CanNm sub-state: network released locally, node listens until the cluster is silent. <span class="ref">Ch. 15</span></dd>
+<dt>Repeat Message State (RMS)</dt><dd>CanNm sub-state entered on network mode start; NM PDUs are sent for at least Repeat Message Time. <span class="ref">Ch. 15</span></dd>
+<dt>RMR</dt><dd>Repeat Message Request bit — forces all nodes into Repeat Message State. <span class="ref">Ch. 15</span></dd>
+<dt>Routing path</dt><dd>PduR configuration: one source PDU and one or more destination PDUs. <span class="ref">Ch. 8</span></dd>
+<dt>RTE</dt><dd>Runtime Environment — generated glue between SWCs and BSW; implements ports and schedules runnables. <span class="ref">Ch. 3</span></dd>
+<dt>Runnable entity</dt><dd>C function of an SWC triggered by RTE events and mapped to an OS task. <span class="ref">Ch. 3</span></dd>
+</dl>
+
+<h2 id="g-s">S</h2>
+<dl class="glossary">
+<dt>Sample point</dt><dd>Position within a CAN bit where the bus level is sampled (typically 75–87.5%). <span class="ref">Ch. 7</span></dd>
+<dt>SchM</dt><dd>BSW Scheduler — calls main functions and implements exclusive areas. <span class="ref">Ch. 4</span></dd>
+<dt>SecOC</dt><dd>Secure Onboard Communication — MAC + freshness value for authenticity of PDUs. <span class="ref">Ch. 12</span></dd>
+<dt>Selective wake-up</dt><dd>Transceiver feature (ISO 11898-2:2016) waking only on configured wake-up frames. <span class="ref">Ch. 7, 17</span></dd>
+<dt>Sender-Receiver (S/R)</dt><dd>Port interface type for data distribution; maps to COM signals across ECUs. <span class="ref">Ch. 3</span></dd>
+<dt>SF (Single Frame)</dt><dd>ISO-TP frame for messages fitting into one CAN frame. <span class="ref">Ch. 10</span></dd>
+<dt>Signal / ISignal</dt><dd>Smallest unit of application data on a network / its AUTOSAR system-template representation. <span class="ref">Ch. 1, 5</span></dd>
+<dt>Signal group</dt><dd>Set of signals transferred consistently via a shadow buffer. <span class="ref">Ch. 9</span></dd>
+<dt>SoAd / SOME/IP</dt><dd>Socket Adaptor (PDUs ↔ sockets) / Scalable service-Oriented MiddlewarE over IP. <span class="ref">Ch. 11</span></dd>
+<dt>STmin</dt><dd>Minimum separation time between ISO-TP Consecutive Frames, requested by the receiver. <span class="ref">Ch. 10</span></dd>
+<dt>SWC</dt><dd>Software Component — AUTOSAR application unit with ports, runnables and implementation. <span class="ref">Ch. 3</span></dd>
+<dt>SWS</dt><dd>Software Specification — the AUTOSAR document specifying one module. <span class="ref">App. B</span></dd>
+</dl>
+
+<h2 id="g-t">T</h2>
+<dl class="glossary">
+<dt>TEC / REC</dt><dd>Transmit / Receive Error Counter of a CAN controller. <span class="ref">Ch. 1</span></dd>
+<dt>TMS</dt><dd>Transmission Mode Selector — chooses an I-PDU's TRUE/FALSE transmission mode from signal filters. <span class="ref">Ch. 9</span></dd>
+<dt>Transfer property</dt><dd>Signal-level setting (PENDING, TRIGGERED, TRIGGERED_ON_CHANGE…) deciding if a write triggers transmission. <span class="ref">Ch. 9</span></dd>
+<dt>Transformer</dt><dd>RTE-side serialization/protection chain (SomeIpXf, ComXf, E2EXf). <span class="ref">Ch. 12</span></dd>
+<dt>Transmission mode</dt><dd>I-PDU timing: PERIODIC, DIRECT, MIXED or NONE. <span class="ref">Ch. 9</span></dd>
+</dl>
+
+<h2 id="g-u">U</h2>
+<dl class="glossary">
+<dt>UDS</dt><dd>Unified Diagnostic Services (ISO 14229). <span class="ref">Ch. 10</span></dd>
+<dt>UdpNm</dt><dd>Ethernet network management over UDP, same algorithm as CanNm. <span class="ref">Ch. 11</span></dd>
+<dt>Update bit</dt><dd>Bit in the PDU indicating that a signal was updated since the last transmission. <span class="ref">Ch. 9</span></dd>
+</dl>
+
+<h2 id="g-v">V</h2>
+<dl class="glossary">
+<dt>VFB</dt><dd>Virtual Functional Bus — location-independent view of connected SWCs before ECU mapping. <span class="ref">Ch. 3</span></dd>
+</dl>
+
+<h2 id="g-w">W</h2>
+<dl class="glossary">
+<dt>Wait Bus-Sleep Time</dt><dd>Time CanNm stays in Prepare Bus-Sleep before entering Bus-Sleep. <span class="ref">Ch. 15</span></dd>
+<dt>Wake-up source / validation</dt><dd>EcuM concept of what woke the ECU / check that a real frame follows within a timeout. <span class="ref">Ch. 16</span></dd>
+<dt>WUP / WUF</dt><dd>Wake-Up Pattern (any bus activity pattern) / Wake-Up Frame (specific frame for selective wake-up). <span class="ref">Ch. 7, 17</span></dd>
+</dl>
+
+<script>
+(function () {
+  var f = document.getElementById('gfilter');
+  if (!f) return;
+  f.addEventListener('input', function () {
+    var q = f.value.trim().toLowerCase();
+    document.querySelectorAll('dl.glossary').forEach(function (dl) {
+      var any = false, dts = dl.querySelectorAll('dt');
+      dts.forEach(function (dt) {
+        var dd = dt.nextElementSibling;
+        var hit = !q || (dt.textContent + ' ' + dd.textContent).toLowerCase().indexOf(q) !== -1;
+        dt.style.display = dd.style.display = hit ? '' : 'none';
+        if (hit) any = true;
+      });
+      dl.style.display = any ? '' : 'none';
+      var h = dl.previousElementSibling;
+      if (h && h.tagName === 'H2') h.style.display = any ? '' : 'none';
+    });
+  });
+})();
+</script>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

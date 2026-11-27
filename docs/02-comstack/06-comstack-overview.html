@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 · ComStack Big Picture — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="The AUTOSAR communication stack architecture, PDU terminology, IF vs TP and the complete Tx/Rx call sequences.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="06">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 06</span> Phase 2 · Communication Stack</div>
+  <h1>The ComStack Big Picture</h1>
+  <p class="lead">Before diving into individual modules, get the map: which modules exist for each bus, how a PDU is wrapped and unwrapped on its way down and up, and the exact call sequence when a signal is sent and received.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>6–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Phase 1</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Draw the ComStack for CAN, LIN, FlexRay and Ethernet</li>
+    <li>Use the terms SDU, PCI, I-PDU, N-PDU and L-PDU correctly</li>
+    <li>Explain the difference between IF and TP communication</li>
+    <li>Recite the Tx and Rx call chains with real API names</li>
+    <li>Know which main functions drive timing</li>
+    <li>Locate where network management plugs in</li>
+  </ul>
+</div>
+
+<h2 id="map">1. The map of the communication stack</h2>
+<p>The <strong>communication stack</strong> is the set of BSW modules that move data between the RTE and the bus. It is organized like the layered architecture: bus-independent modules at the top (COM, PduR), bus-specific modules below (CanTp, CanIf, Can…). Next to the data path sit the <strong>management</strong> modules that decide <em>whether</em> communication is allowed: ComM, the bus state managers and network management.</p>
+
+<figure class="figure" id="fig-6-1">
+<svg class="dg" viewBox="0 0 800 456" role="img" aria-label="AUTOSAR communication stack architecture for CAN, LIN, FlexRay and Ethernet with management modules">
+  <rect class="rte" x="20" y="10" width="760" height="32" rx="8"/><text class="c b" x="400" y="31">RTE</text>
+  <!-- Upper layers -->
+  <rect class="svc" x="20" y="60" width="120" height="40" rx="6"/><text class="c b" x="80" y="78">COM</text><text class="c xs" x="80" y="92">signals</text>
+  <rect class="svc" x="150" y="60" width="100" height="40" rx="6"/><text class="c b" x="200" y="78">LdCom</text><text class="c xs" x="200" y="92">large data</text>
+  <rect class="svc" x="260" y="60" width="100" height="40" rx="6"/><text class="c b" x="310" y="78">Dcm</text><text class="c xs" x="310" y="92">diagnostics</text>
+  <rect class="svc" x="370" y="60" width="100" height="40" rx="6"/><text class="c b" x="420" y="78">IpduM</text><text class="c xs" x="420" y="92">SecOC</text>
+  <rect class="cdd" x="480" y="60" width="90" height="40" rx="6"/><text class="c b" x="525" y="85">CDD</text>
+  <g class="ln"><path d="M80,100 V118" marker-end="url(#arw)"/><path d="M200,100 V118" marker-end="url(#arw)"/><path d="M310,100 V118" marker-end="url(#arw)"/><path d="M420,100 V118" marker-end="url(#arw)"/><path d="M525,100 V118" marker-end="url(#arw)"/></g>
+  <!-- PduR -->
+  <rect class="hl" x="20" y="120" width="550" height="40" rx="6"/><text class="c b" x="295" y="139">PDU Router (PduR)</text><text class="c xs" x="295" y="153">routes I-PDUs between upper and lower modules · gateway</text>
+  <!-- TP row -->
+  <rect class="svc" x="20" y="176" width="75" height="30" rx="5"/><text class="c s b" x="57" y="196">CanTp</text>
+  <rect class="svc" x="300" y="176" width="65" height="30" rx="5"/><text class="c s b" x="332" y="196">FrTp</text>
+  <rect class="svc" x="440" y="176" width="65" height="30" rx="5"/><text class="c s b" x="472" y="196">DoIP</text>
+  <g class="ln"><path d="M57,160 V174" marker-end="url(#arw)"/><path d="M120,160 V212" marker-end="url(#arw)"/><path d="M225,160 V212" marker-end="url(#arw)"/><path d="M332,160 V174" marker-end="url(#arw)"/><path d="M400,160 V212" marker-end="url(#arw)"/><path d="M472,160 V174" marker-end="url(#arw)"/><path d="M540,160 V212" marker-end="url(#arw)"/>
+  <path d="M57,206 V212" /><path d="M332,206 V212"/><path d="M472,206 V212"/></g>
+  <!-- IF row -->
+  <rect class="ecua" x="20" y="214" width="130" height="30" rx="5"/><text class="c s b" x="85" y="234">CanIf</text>
+  <rect class="ecua" x="160" y="214" width="130" height="30" rx="5"/><text class="c s b" x="225" y="234">LinIf (+ LinTp)</text>
+  <rect class="ecua" x="300" y="214" width="130" height="30" rx="5"/><text class="c s b" x="365" y="234">FrIf</text>
+  <rect class="svc" x="440" y="214" width="130" height="30" rx="5"/><text class="c s b" x="505" y="234">SoAd</text>
+  <!-- Eth extra -->
+  <rect class="svc" x="440" y="252" width="130" height="30" rx="5"/><text class="c s b" x="505" y="272">TcpIp</text>
+  <rect class="ecua" x="440" y="290" width="130" height="30" rx="5"/><text class="c s b" x="505" y="310">EthIf</text>
+  <!-- Trcv row -->
+  <rect class="ecua" x="90" y="290" width="60" height="30" rx="5"/><text class="c xs b" x="120" y="309">CanTrcv</text>
+  <rect class="ecua" x="230" y="290" width="60" height="30" rx="5"/><text class="c xs b" x="260" y="309">LinTrcv</text>
+  <rect class="ecua" x="370" y="290" width="60" height="30" rx="5"/><text class="c xs b" x="400" y="309">FrTrcv</text>
+  <!-- Drivers -->
+  <rect class="mcal" x="20" y="336" width="65" height="30" rx="5"/><text class="c s b" x="52" y="356">Can</text>
+  <rect class="mcal" x="160" y="336" width="65" height="30" rx="5"/><text class="c s b" x="192" y="356">Lin</text>
+  <rect class="mcal" x="300" y="336" width="65" height="30" rx="5"/><text class="c s b" x="332" y="356">Fr</text>
+  <rect class="mcal" x="440" y="336" width="60" height="30" rx="5"/><text class="c s b" x="470" y="356">Eth</text>
+  <rect class="ecua" x="510" y="336" width="60" height="30" rx="5"/><text class="c xs b" x="540" y="355">EthTrcv</text>
+  <g class="ln">
+    <path d="M52,244 V334" marker-end="url(#arw)"/><path d="M120,244 V288" marker-end="url(#arw)"/>
+    <path d="M192,244 V334" marker-end="url(#arw)"/><path d="M260,244 V288" marker-end="url(#arw)"/>
+    <path d="M332,244 V334" marker-end="url(#arw)"/><path d="M400,244 V288" marker-end="url(#arw)"/>
+    <path d="M505,244 V250" marker-end="url(#arw)"/><path d="M505,282 V288" marker-end="url(#arw)"/><path d="M470,320 V334" marker-end="url(#arw)"/><path d="M540,320 V334" marker-end="url(#arw)"/>
+  </g>
+  <rect class="hw" x="20" y="382" width="550" height="30" rx="6"/><text class="c s b" x="295" y="402">Communication controllers (µC) &amp; transceivers (board)</text>
+  <g class="c s b"><text x="85" y="432">CAN / CAN FD</text><text x="225" y="432">LIN</text><text x="365" y="432">FlexRay</text><text x="505" y="432">Ethernet</text></g>
+  <!-- Management -->
+  <rect class="frame" x="582" y="52" width="206" height="290" rx="10"/>
+  <text class="c xs b" x="685" y="335">mode &amp; network management</text>
+  <rect class="svc" x="590" y="60" width="90" height="40" rx="6"/><text class="c b" x="635" y="85">BswM</text>
+  <rect class="svc" x="690" y="60" width="90" height="40" rx="6"/><text class="c b" x="735" y="85">EcuM</text>
+  <rect class="nm" x="590" y="120" width="190" height="40" rx="6"/><text class="c b" x="685" y="139">ComM</text><text class="c xs" x="685" y="153">communication manager</text>
+  <rect class="nm" x="590" y="180" width="90" height="120" rx="6"/><text class="c s b" x="635" y="198">Bus SMs</text><g class="c s"><text x="635" y="220">CanSM</text><text x="635" y="238">LinSM</text><text x="635" y="256">FrSM</text><text x="635" y="274">EthSM</text></g>
+  <rect class="nm" x="690" y="180" width="90" height="36" rx="6"/><text class="c b" x="735" y="203">Nm</text>
+  <rect class="nm" x="690" y="230" width="90" height="70" rx="6"/><text class="c s b" x="735" y="248">Bus NMs</text><g class="c s"><text x="735" y="266">CanNm · FrNm</text><text x="735" y="284">UdpNm</text></g>
+  <g class="lnP"><path d="M635,160 V178" marker-end="url(#arwP)"/><path d="M735,160 V178" marker-end="url(#arwP)"/><path d="M735,216 V228" marker-end="url(#arwP)"/></g>
+  <text class="xs" x="590" y="318">SMs → IFs: controller/trcv modes</text>
+  <text class="c xs" x="685" y="365">Bus NMs send/receive NM PDUs</text><text class="c xs" x="685" y="378">directly via CanIf / FrIf / SoAd</text>
+</svg>
+<figcaption><b>Figure 6.1 — The communication stack.</b> Data path on the left (teal = PduR, the central hub), management on the right (pink). Upper layers never talk to bus modules directly — everything goes through PduR. IpduM and SecOC are “both sides” of PduR: they receive a PDU from PduR, transform it and give it back to PduR. Bus NMs and state managers bypass PduR and talk to the interface modules directly.</figcaption>
+</figure>
+
+<div class="callout analogy"><div class="callout-title">Analogy — the postal system</div>
+<p><strong>COM</strong> writes letters (packs signals into PDUs). <strong>PduR</strong> is the central sorting office: it doesn't open letters, it just reads the routing label and forwards. <strong>CanTp</strong> is the service that splits a big parcel into numbered boxes. <strong>CanIf</strong> is the local post office that knows which truck (controller) and which slot (hardware object) to use. The <strong>Can driver</strong> is the truck. <strong>ComM/NM</strong> decide whether the post office is open today at all.</p></div>
+
+<h2 id="pdu">2. PDU terminology</h2>
+<p>A <strong>PDU</strong> (Protocol Data Unit) is the unit of data a layer exchanges with its peer layer on another ECU. It is made of the <strong>SDU</strong> (Service Data Unit — the payload received from the layer above) plus optional <strong>PCI</strong> (Protocol Control Information — the layer's own header).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Term</th><th>Layer</th><th>Produced / consumed by</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>Signal</b></td><td>Application</td><td>RTE ↔ COM</td><td><code>VehicleSpeed</code>, 16 bit</td></tr>
+<tr><td><b>I-PDU</b> (Interaction layer PDU)</td><td>COM / PduR / Dcm</td><td>COM, Dcm, LdCom, IpduM, SecOC</td><td>8-byte <code>ESP_Status</code> with 5 signals</td></tr>
+<tr><td><b>N-PDU</b> (Network layer PDU)</td><td>Transport protocol</td><td>CanTp, FrTp, LinTp</td><td>First Frame <code>10 14 62 F1 90 …</code></td></tr>
+<tr><td><b>L-PDU</b> (Data link layer PDU)</td><td>Interface / driver</td><td>CanIf, LinIf, FrIf ↔ drivers</td><td>CAN ID 0x7E8 + 8 bytes</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-6-2">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Signals packed into an I-PDU and segmented into N-PDUs">
+  <text class="s b" x="40" y="18">A · INTERFACE PATH (single frame)</text><text class="s b" x="440" y="18">B · TRANSPORT PROTOCOL PATH (segmented)</text>
+  <rect class="app" x="40" y="30" width="96" height="30" rx="5"/><text class="c xs b" x="88" y="49">EngSpeed 16 bit</text>
+  <rect class="ecua" x="146" y="30" width="80" height="30" rx="5"/><text class="c xs b" x="186" y="49">Temp 8 bit</text>
+  <rect class="cdd" x="236" y="30" width="86" height="30" rx="5"/><text class="c xs b" x="279" y="49">Running 1 bit</text>
+  <path class="ln" d="M180,62 V88" marker-end="url(#arw)"/><text class="xs" x="190" y="80">COM packs signals → I-PDU (8 bytes)</text>
+  <g>
+    <rect class="app" x="40" y="92" width="40" height="32"/><rect class="app" x="80" y="92" width="40" height="32"/><rect class="ecua" x="120" y="92" width="40" height="32"/><rect class="cdd" x="160" y="92" width="40" height="32"/>
+    <rect class="n" x="200" y="92" width="40" height="32"/><rect class="n" x="240" y="92" width="40" height="32"/><rect class="n" x="280" y="92" width="40" height="32"/><rect class="n" x="320" y="92" width="40" height="32"/>
+    <g class="c xs"><text x="60" y="112">B0</text><text x="100" y="112">B1</text><text x="140" y="112">B2</text><text x="180" y="112">B3.0</text><text x="220" y="112">B4</text><text x="260" y="112">B5</text><text x="300" y="112">B6</text><text x="340" y="112">B7</text></g>
+  </g>
+  <path class="ln" d="M180,126 V160" marker-end="url(#arw)"/><text class="xs" x="190" y="142">PduR → CanIf adds CAN ID → L-PDU</text><text class="xs" x="190" y="155">Can driver → frame on the bus</text>
+  <rect class="hw" x="40" y="164" width="40" height="32"/><text class="c xs b" x="60" y="184">SOF</text>
+  <rect class="app" x="80" y="164" width="70" height="32"/><text class="c xs b" x="115" y="184">ID 0x100</text>
+  <rect class="svc" x="150" y="164" width="40" height="32"/><text class="c xs b" x="170" y="184">DLC 8</text>
+  <rect class="hl" x="190" y="164" width="120" height="32"/><text class="c xs b" x="250" y="184">8 data bytes</text>
+  <rect class="rte" x="310" y="164" width="50" height="32"/><text class="c xs b" x="335" y="184">CRC…</text>
+  <text class="xs" x="40" y="222">No PCI is added: the I-PDU is the frame payload.</text>
+  <text class="xs" x="40" y="236">CanIf only adds addressing info (ID, DLC) — the “L-PDU”.</text>
+  <!-- TP side -->
+  <rect class="hl" x="440" y="30" width="320" height="30" rx="5"/><text class="c xs b" x="600" y="49">Dcm response I-PDU · 20 bytes (62 F1 90 + 17-char VIN)</text>
+  <path class="ln" d="M600,62 V88" marker-end="url(#arw)"/><text class="xs" x="610" y="80">CanTp adds PCI → N-PDUs</text>
+  <rect class="rte" x="440" y="92" width="80" height="30"/><text class="c xs b" x="480" y="111">PCI 10 14</text><rect class="hl" x="520" y="92" width="240" height="30"/><text class="c xs" x="640" y="111">First Frame: data bytes 1–6</text>
+  <rect class="rte" x="440" y="130" width="40" height="30"/><text class="c xs b" x="460" y="149">21</text><rect class="hl" x="480" y="130" width="280" height="30"/><text class="c xs" x="620" y="149">Consecutive Frame 1: bytes 7–13</text>
+  <rect class="rte" x="440" y="168" width="40" height="30"/><text class="c xs b" x="460" y="187">22</text><rect class="hl" x="480" y="168" width="280" height="30"/><text class="c xs" x="620" y="187">Consecutive Frame 2: bytes 14–20</text>
+  <text class="xs" x="440" y="222">Each N-PDU is handed to CanIf and sent as its own CAN frame</text>
+  <text class="xs" x="440" y="236">(ID 0x7E8). The receiver's CanTp reassembles the 20 bytes.</text>
+  <text class="xs" x="440" y="250">Flow Control frames from the tester are omitted here.</text>
+  <line class="grid" x1="405" y1="10" x2="405" y2="280" style="stroke-dasharray:4 4"/>
+</svg>
+<figcaption><b>Figure 6.2 — How data is wrapped.</b> A: on the interface path, COM's I-PDU is the frame payload. B: on the transport path, CanTp splits a large I-PDU into N-PDUs, each carrying a PCI header (frame type, length, sequence number). Details in <a href="10-cantp.html">Chapter 10</a>.</figcaption>
+</figure>
+
+<h2 id="if-tp">3. Interface (IF) vs Transport Protocol (TP) communication</h2>
+<p>Every PduR routing path is either an <strong>IF path</strong> or a <strong>TP path</strong>. This determines which APIs are used:</p>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>Communication Interface (IF)</th><th>Transport Protocol (TP)</th></tr></thead>
+<tbody>
+<tr><td><b>Data size</b></td><td>Fits into one frame (≤ 8 / 64 bytes on CAN)</td><td>Any size (up to 4095 bytes classic ISO-TP, more with CAN FD escape)</td></tr>
+<tr><td><b>Data handling</b></td><td>Whole PDU passed at once by pointer</td><td>Data copied piece by piece through buffers</td></tr>
+<tr><td><b>Tx APIs</b></td><td><code>&lt;Lo&gt;_Transmit</code> → <code>&lt;Up&gt;_TxConfirmation</code>, optional <code>&lt;Up&gt;_TriggerTransmit</code></td><td><code>&lt;Lo&gt;_Transmit</code> → <code>&lt;Up&gt;_CopyTxData</code> (n times) → <code>&lt;Up&gt;_TpTxConfirmation</code></td></tr>
+<tr><td><b>Rx APIs</b></td><td><code>&lt;Up&gt;_RxIndication</code></td><td><code>&lt;Up&gt;_StartOfReception</code> → <code>&lt;Up&gt;_CopyRxData</code> (n times) → <code>&lt;Up&gt;_TpRxIndication</code></td></tr>
+<tr><td><b>Typical users</b></td><td>COM signals, NM, XCP</td><td>Diagnostics (Dcm), large COM I-PDUs, flashing</td></tr>
+</tbody></table></div>
+
+<div class="callout note"><div class="callout-title">Upper / Lower notation</div>
+<p>AUTOSAR specs write generic API names with placeholders: <code>&lt;Up&gt;</code> is the upper layer module, <code>&lt;Lo&gt;</code> the lower layer. Seen from CanIf, <code>&lt;Up&gt;_RxIndication</code> might be <code>PduR_CanIfRxIndication</code>, <code>CanNm_RxIndication</code>, <code>CanTp_RxIndication</code> or a CDD function — configured per PDU.</p></div>
+
+<h2 id="tx">4. The transmission sequence</h2>
+<p>Follow one signal from an SWC to the wire. Memorize this chain — it is the most-asked ComStack interview question and the backbone of every Tx debugging session.</p>
+
+<figure class="figure" id="fig-6-3">
+<svg class="dg" viewBox="0 0 800 470" role="img" aria-label="Transmission sequence diagram from SWC to CAN bus">
+  <rect class="app" x="20" y="14" width="90" height="34" rx="6"/><text class="c b" x="65" y="36">SWC</text>
+  <rect class="rte" x="130" y="14" width="90" height="34" rx="6"/><text class="c b" x="175" y="36">RTE</text>
+  <rect class="svc" x="240" y="14" width="90" height="34" rx="6"/><text class="c b" x="285" y="36">COM</text>
+  <rect class="hl" x="350" y="14" width="90" height="34" rx="6"/><text class="c b" x="395" y="36">PduR</text>
+  <rect class="ecua" x="460" y="14" width="90" height="34" rx="6"/><text class="c b" x="505" y="36">CanIf</text>
+  <rect class="mcal" x="570" y="14" width="90" height="34" rx="6"/><text class="c b" x="615" y="36">Can</text>
+  <rect class="hw" x="680" y="14" width="100" height="34" rx="6"/><text class="c b" x="730" y="36">CAN bus</text>
+  <g class="life"><line x1="65" y1="48" x2="65" y2="460"/><line x1="175" y1="48" x2="175" y2="460"/><line x1="285" y1="48" x2="285" y2="460"/><line x1="395" y1="48" x2="395" y2="460"/><line x1="505" y1="48" x2="505" y2="460"/><line x1="615" y1="48" x2="615" y2="460"/><line x1="730" y1="48" x2="730" y2="460"/></g>
+  <g class="ln">
+    <path d="M65,80 H173" marker-end="url(#arw)"/>
+    <path d="M175,112 H283" marker-end="url(#arw)"/>
+    <path d="M285,204 H393" marker-end="url(#arw)"/>
+    <path d="M395,236 H503" marker-end="url(#arw)"/>
+    <path d="M505,268 H613" marker-end="url(#arw)"/>
+    <path d="M615,300 H728" marker-end="url(#arw)"/>
+  </g>
+  <g class="m"><text x="70" y="74">Rte_Write_…()</text><text x="180" y="106">Com_SendSignal()</text><text x="290" y="198">PduR_ComTransmit()</text><text x="400" y="230">CanIf_Transmit()</text><text x="510" y="262">Can_Write(Hth,…)</text><text x="620" y="294">frame</text></g>
+  <rect class="svc" x="279" y="124" width="12" height="56" rx="2"/>
+  <text class="xs" x="298" y="138">pack signal into I-PDU buffer</text><text class="xs" x="298" y="152">transfer property TRIGGERED?</text><text class="xs" x="298" y="166">→ request transmission;</text><text class="xs" x="298" y="180">sent in next Com_MainFunctionTx</text>
+  <g class="lnA dash">
+    <path d="M728,336 H617" marker-end="url(#arwA)"/>
+    <path d="M615,366 H507" marker-end="url(#arwA)"/>
+    <path d="M505,396 H397" marker-end="url(#arwA)"/>
+    <path d="M395,426 H287" marker-end="url(#arwA)"/>
+    <path d="M285,452 H177" marker-end="url(#arwA)"/>
+  </g>
+  <g class="m"><text x="620" y="330">Tx done IRQ</text><text x="510" y="360">CanIf_TxConfirmation()</text><text x="400" y="390">PduR_CanIfTxConfirmation()</text><text x="290" y="420">Com_TxConfirmation()</text><text x="180" y="446">Rte_COMCbkTAck_…()</text></g>
+  <text class="xs" x="408" y="250">routing table lookup</text>
+  <text class="xs" x="512" y="284">HTH busy → CanIf Tx buffer</text>
+</svg>
+<figcaption><b>Figure 6.3 — Tx sequence (IF path, CAN).</b> Solid: transmit request travelling down. Dashed: confirmation travelling up. COM decouples the SWC from the bus timing: the RTE write returns immediately; the actual transmission happens in the context of <code>Com_MainFunctionTx</code> (or immediately for direct transmission, depending on configuration).</figcaption>
+</figure>
+
+<h2 id="rx">5. The reception sequence</h2>
+<figure class="figure" id="fig-6-4">
+<svg class="dg" viewBox="0 0 800 420" role="img" aria-label="Reception sequence diagram from CAN bus to SWC">
+  <rect class="app" x="20" y="14" width="90" height="34" rx="6"/><text class="c b" x="65" y="36">SWC</text>
+  <rect class="rte" x="130" y="14" width="90" height="34" rx="6"/><text class="c b" x="175" y="36">RTE</text>
+  <rect class="svc" x="240" y="14" width="90" height="34" rx="6"/><text class="c b" x="285" y="36">COM</text>
+  <rect class="hl" x="350" y="14" width="90" height="34" rx="6"/><text class="c b" x="395" y="36">PduR</text>
+  <rect class="ecua" x="460" y="14" width="90" height="34" rx="6"/><text class="c b" x="505" y="36">CanIf</text>
+  <rect class="mcal" x="570" y="14" width="90" height="34" rx="6"/><text class="c b" x="615" y="36">Can</text>
+  <rect class="hw" x="680" y="14" width="100" height="34" rx="6"/><text class="c b" x="730" y="36">CAN bus</text>
+  <g class="life"><line x1="65" y1="48" x2="65" y2="410"/><line x1="175" y1="48" x2="175" y2="410"/><line x1="285" y1="48" x2="285" y2="410"/><line x1="395" y1="48" x2="395" y2="410"/><line x1="505" y1="48" x2="505" y2="410"/><line x1="615" y1="48" x2="615" y2="410"/><line x1="730" y1="48" x2="730" y2="410"/></g>
+  <g class="ln">
+    <path d="M730,80 H617" marker-end="url(#arw)"/>
+    <path d="M615,112 H507" marker-end="url(#arw)"/>
+    <path d="M505,170 H397" marker-end="url(#arw)"/>
+    <path d="M395,202 H287" marker-end="url(#arw)"/>
+    <path d="M285,276 H177" marker-end="url(#arw)"/>
+    <path d="M175,308 H67" marker-end="url(#arw)"/>
+  </g>
+  <g class="m"><text x="622" y="74">Rx IRQ / poll</text><text x="512" y="106">CanIf_RxIndication()</text><text x="402" y="164">PduR_CanIfRxIndication()</text><text x="292" y="196">Com_RxIndication()</text><text x="182" y="270">Rte_COMCbk_…()</text><text x="72" y="302">runnable activated</text></g>
+  <rect class="ecua" x="499" y="120" width="12" height="36" rx="2"/><text class="xs" x="518" y="134">HRH → software filter,</text><text class="xs" x="518" y="148">DLC check → Rx PDU id</text>
+  <rect class="svc" x="279" y="210" width="12" height="52" rx="2"/><text class="xs" x="298" y="224">copy I-PDU · unpack signals</text><text class="xs" x="298" y="238">filter · invalid check</text><text class="xs" x="298" y="252">restart deadline monitoring</text>
+  <g class="lnA">
+    <path d="M65,348 H173" marker-end="url(#arwA)"/>
+    <path d="M175,380 H283" marker-end="url(#arwA)"/>
+  </g>
+  <g class="m"><text x="70" y="342">Rte_Read_…()</text><text x="180" y="374">Com_ReceiveSignal()</text></g>
+  <text class="xs" x="298" y="398">returns last received value from the signal buffer</text>
+</svg>
+<figcaption><b>Figure 6.4 — Rx sequence (IF path, CAN).</b> The upward indication chain usually runs in interrupt context (or <code>Can_MainFunction_Read</code>). COM can process the I-PDU immediately or defer it to <code>Com_MainFunctionRx</code> (<code>ComIPduSignalProcessing = IMMEDIATE | DEFERRED</code>). The SWC then reads the value through the RTE.</figcaption>
+</figure>
+
+<h2 id="mainfunctions">6. Main functions and timing</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Main function</th><th>Typical period</th><th>Responsible for</th></tr></thead>
+<tbody>
+<tr><td><code>Can_MainFunction_Write/Read/BusOff/Wakeup/Mode</code></td><td>1–10 ms (only for polled events)</td><td>Polling of hardware events</td></tr>
+<tr><td><code>CanIf</code></td><td>— (no main function)</td><td>Event-driven only</td></tr>
+<tr><td><code>CanTp_MainFunction</code></td><td>1–5 ms</td><td>Segmentation timing (STmin, N_xx timeouts)</td></tr>
+<tr><td><code>PduR</code></td><td>— (none, or for gateway queues)</td><td>Event-driven routing</td></tr>
+<tr><td><code>Com_MainFunctionTx/Rx/RouteSignals</code></td><td>5–10 ms</td><td>Cyclic Tx, MDT, deadline monitoring, signal gateway</td></tr>
+<tr><td><code>CanNm_MainFunction</code></td><td>5–10 ms</td><td>NM timers and NM PDU transmission</td></tr>
+<tr><td><code>CanSM_MainFunction</code>, <code>ComM_MainFunction_&lt;Ch&gt;</code></td><td>5–10 ms</td><td>State machines, bus-off recovery</td></tr>
+<tr><td><code>BswM_MainFunction</code>, <code>EcuM_MainFunction</code></td><td>5–20 ms</td><td>Mode arbitration, wake-up validation</td></tr>
+</tbody></table></div>
+<div class="callout warn"><div class="callout-title">Timing granularity</div>
+<p>A COM cycle time of 15 ms with a 10 ms <code>Com_MainFunctionTx</code> period cannot be met — it becomes 10 or 20 ms. Configuration tools usually warn, but check: <em>every timing parameter must be an integer multiple of its main function period.</em></p></div>
+
+<h2 id="nm-hook">7. Where network management plugs in</h2>
+<p>The data path only works when the management side allows it. In short (details in Phase 3):</p>
+<ol class="steps">
+  <li><strong>ComM</strong> decides per channel: NO, SILENT or FULL communication — based on requests from SWCs (ComM users), diagnostics and the network (NM).</li>
+  <li><strong>CanSM</strong> executes the decision on the CAN channel: sets controller and transceiver modes via CanIf, handles bus-off.</li>
+  <li><strong>CanNm</strong> coordinates with all other ECUs when the network may go to sleep, using NM PDUs sent through CanIf.</li>
+  <li><strong>BswM</strong> reacts to the resulting modes, e.g. starts/stops COM I-PDU groups so application frames are only sent when the bus is up.</li>
+</ol>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Does PduR look inside a PDU to route it?</summary><div><p>No. PduR routes purely by PDU handle ID, configured statically. It never interprets payload (except gateway-on-the-fly buffering for TP).</p></div></details>
+  <details><summary>Which modules talk to CanIf without going through PduR?</summary><div><p>CanNm (NM PDUs), CanTp (N-PDUs — CanTp is itself a lower module of PduR), CanSM (controller/transceiver modes), CDDs configured as CanIf upper layers, and J1939Nm/J1939Tp/XCP if used.</p></div></details>
+  <details><summary>What is the difference between an I-PDU and an L-PDU?</summary><div><p>The I-PDU is the interaction-layer payload created by COM (or Dcm etc.); the L-PDU is the data-link PDU handled by CanIf/Can, i.e. the payload plus link addressing (CAN ID, DLC). On the IF path, the I-PDU becomes the L-PDU's SDU unchanged.</p></div></details>
+  <details><summary>Why does an RTE write not immediately produce a frame?</summary><div><p>Because COM decides when to transmit based on the I-PDU's transmission mode (periodic, direct, mixed), the signal's transfer property, minimum delay time and the state of the I-PDU group.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Data path: COM/Dcm → PduR → (Tp) → If → driver; management: ComM, Bus SMs, Nm, BswM, EcuM.</li>
+    <li>Signals → I-PDU (COM) → N-PDU (Tp, adds PCI) → L-PDU (If, adds ID) → frame.</li>
+    <li>IF paths pass whole PDUs; TP paths copy data piece-wise via StartOfReception/Copy*Data.</li>
+    <li>Tx: Rte_Write → Com_SendSignal → PduR_ComTransmit → CanIf_Transmit → Can_Write; confirmations go back up.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

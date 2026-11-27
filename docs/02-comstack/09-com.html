@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>09 · COM Module — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR COM: signal packing, transmission modes, transfer properties, minimum delay time, deadline monitoring, update bits, filters, signal groups and I-PDU groups.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="09">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 09</span> Phase 2 · Communication Stack</div>
+  <h1>The COM Module</h1>
+  <p class="lead">COM is where signals meet PDUs. It packs and unpacks signals, decides when I-PDUs are transmitted, watches for missing frames, and switches whole groups of PDUs on and off. Most application-visible communication behaviour is COM configuration.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>10–12 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 05, 06, 08</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Pack/unpack Intel and Motorola signals in an I-PDU</li>
+    <li>Configure PERIODIC, DIRECT, MIXED and NONE transmission</li>
+    <li>Explain transfer properties and the minimum delay time</li>
+    <li>Set up Rx/Tx deadline monitoring and timeout actions</li>
+    <li>Use update bits, filters, invalid values and signal groups</li>
+    <li>Control I-PDU groups from BswM</li>
+  </ul>
+</div>
+
+<h2 id="role">1. What COM does</h2>
+<div class="card-grid">
+  <div class="card"><h4>🧩 Packing</h4><p>Copies signal values into the I-PDU buffer at the configured bit position, with byte-order conversion and sign handling — and back on Rx.</p></div>
+  <div class="card"><h4>⏱️ Transmission control</h4><p>Decides when an I-PDU is sent: cyclically, on events, with repetitions, respecting a minimum delay time.</p></div>
+  <div class="card"><h4>🛡️ Monitoring</h4><p>Reception deadline monitoring (frame missing) and transmission deadline monitoring (confirmation missing), with notifications to the RTE.</p></div>
+  <div class="card"><h4>🔀 Signal gateway &amp; groups</h4><p>Routes signals between PDUs, handles consistent signal groups, and starts/stops I-PDU groups.</p></div>
+</div>
+
+<h3 id="apis">Main APIs</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>API</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>Com_SendSignal(SignalId, SignalDataPtr)</code></td><td>Write a signal value (from the RTE); may trigger transmission</td></tr>
+<tr><td><code>Com_ReceiveSignal(SignalId, SignalDataPtr)</code></td><td>Read the last received value</td></tr>
+<tr><td><code>Com_SendSignalGroup(SignalGroupId)</code> / <code>Com_ReceiveSignalGroup()</code></td><td>Consistent transfer of a signal group via the shadow buffer</td></tr>
+<tr><td><code>Com_InvalidateSignal(SignalId)</code></td><td>Send the configured invalid value</td></tr>
+<tr><td><code>Com_TriggerIPDUSend(PduId)</code></td><td>Force transmission of an I-PDU (e.g. from a CDD or callout)</td></tr>
+<tr><td><code>Com_SwitchIpduTxMode(PduId, Mode)</code></td><td>Select TRUE/FALSE transmission mode explicitly</td></tr>
+<tr><td><code>Com_IpduGroupControl()</code> (R4.0–R4.4) / <code>Com_IpduGroupStart()</code>, <code>Com_IpduGroupStop()</code> (R19-11+)</td><td>Start/stop groups of I-PDUs — called by BswM</td></tr>
+<tr><td><code>Com_ReceptionDMControl()</code> / <code>Com_EnableReceptionDM()</code>, <code>Com_DisableReceptionDM()</code></td><td>Enable/disable Rx deadline monitoring per group</td></tr>
+<tr><td><code>Com_MainFunctionTx()</code>, <code>Com_MainFunctionRx()</code>, <code>Com_MainFunctionRouteSignals()</code></td><td>Cyclic processing</td></tr>
+<tr><td><code>Com_RxIndication</code>, <code>Com_TxConfirmation</code>, <code>Com_TriggerTransmit</code> (+ TP variants)</td><td>Callbacks from PduR</td></tr>
+</tbody></table></div>
+<p><code>Com_SendSignal</code> returns <code>E_OK</code>, <code>COM_SERVICE_NOT_AVAILABLE</code> (the I-PDU group is stopped) or <code>COM_BUSY</code> (TP I-PDU currently transmitting).</p>
+
+<h2 id="packing">2. Signal packing</h2>
+<p>Each <code>ComSignal</code> has a bit position (<code>ComBitPosition</code>), size (<code>ComBitSize</code>), endianness (<code>ComSignalEndianness</code>) and type (<code>ComSignalType</code>: <code>BOOLEAN</code>, <code>UINT8…UINT64</code>, <code>SINT…</code>, <code>FLOAT32/64</code>, <code>UINT8_N</code>, <code>UINT8_DYN</code>). Bits of the I-PDU not covered by any signal get <code>ComTxIPduUnusedAreasDefault</code> (often <code>0x00</code> or <code>0xFF</code>).</p>
+
+<figure class="figure" id="fig-9-1">
+<svg class="dg" viewBox="0 0 780 330" role="img" aria-label="Bit layout of an 8 byte I-PDU with Intel and Motorola signals">
+  <g class="c xs b"><text x="150" y="32">bit 7</text><text x="210" y="32">6</text><text x="270" y="32">5</text><text x="330" y="32">4</text><text x="390" y="32">3</text><text x="450" y="32">2</text><text x="510" y="32">1</text><text x="570" y="32">bit 0</text></g>
+  <g class="e s b"><text x="110" y="62">Byte 0</text><text x="110" y="96">Byte 1</text><text x="110" y="130">Byte 2</text><text x="110" y="164">Byte 3</text><text x="110" y="198">Byte 4</text><text x="110" y="232">Byte 5</text><text x="110" y="266">Byte 6</text><text x="110" y="300">Byte 7</text></g>
+  <rect class="rte" x="120" y="40" width="60" height="34"/><rect class="n" x="180" y="40" width="180" height="34"/><rect class="app" x="360" y="40" width="240" height="34"/>
+  <rect class="hl" x="120" y="74" width="480" height="34"/>
+  <rect class="hl" x="120" y="108" width="480" height="34"/>
+  <rect class="n" x="120" y="142" width="240" height="34"/><rect class="svc" x="360" y="142" width="240" height="34"/>
+  <rect class="svc" x="120" y="176" width="480" height="34"/>
+  <rect class="ecua" x="120" y="210" width="480" height="34"/>
+  <rect class="mcal" x="120" y="244" width="480" height="34"/>
+  <rect class="n" x="120" y="278" width="240" height="34"/><rect class="cdd" x="360" y="278" width="240" height="34"/>
+  <g class="grid"><line x1="180" y1="40" x2="180" y2="312"/><line x1="240" y1="40" x2="240" y2="312"/><line x1="300" y1="40" x2="300" y2="312"/><line x1="360" y1="40" x2="360" y2="312"/><line x1="420" y1="40" x2="420" y2="312"/><line x1="480" y1="40" x2="480" y2="312"/><line x1="540" y1="40" x2="540" y2="312"/></g>
+  <g class="c s b">
+    <text x="150" y="62">UB</text><text x="270" y="62" style="fill:var(--d-muted)">unused</text><text x="480" y="62">Gear (4 bit)</text>
+    <text x="360" y="96">EngSpeed bits 7–0 (low byte)</text>
+    <text x="360" y="130">EngSpeed bits 15–8 (high byte)</text>
+    <text x="240" y="164" style="fill:var(--d-muted)">unused</text><text x="480" y="164">Torque bits 11–8</text>
+    <text x="360" y="198">Torque bits 7–0</text>
+    <text x="360" y="232">CoolantTemp (8 bit)</text>
+    <text x="360" y="266">E2E CRC-8</text>
+    <text x="240" y="300" style="fill:var(--d-muted)">unused</text><text x="480" y="300">Alive counter</text>
+  </g>
+  <g class="s"><text x="615" y="62">Gear_UB: update bit</text><text x="615" y="76" class="xs">for signal Gear</text>
+  <text x="615" y="104" class="b">EngSpeed</text><text x="615" y="118" class="xs">16 bit, Intel (LITTLE_ENDIAN)</text><text x="615" y="132" class="xs">low byte first → byte 1</text>
+  <text x="615" y="172" class="b">Torque</text><text x="615" y="186" class="xs">12 bit, Motorola (BIG_ENDIAN)</text><text x="615" y="200" class="xs">high bits first → byte 3</text>
+  <text x="615" y="256" class="b">E2E protection</text><text x="615" y="270" class="xs">CRC + counter written by</text><text x="615" y="284" class="xs">E2E library / transformer</text></g>
+</svg>
+<figcaption><b>Figure 9.1 — Inside an 8-byte I-PDU.</b> The Intel signal stores its least significant byte at the lower byte address; the Motorola signal stores its most significant bits at the lower byte address. COM performs this conversion — the RTE and SWC see a plain <code>uint16</code>.</figcaption>
+</figure>
+
+<h3 id="update-bits">Update bits</h3>
+<p>An <strong>update bit</strong> (<code>ComUpdateBitPosition</code>) is set by the sender's COM whenever the signal was written since the last transmission, and cleared after transmission. The receiver's COM only processes the signal when the bit is set. This lets one PDU carry signals from different “producers” where not all are fresh in every frame.</p>
+
+<h3 id="groups">Signal groups (consistency)</h3>
+<p>Signals that must be consistent with each other (e.g. a value and its qualifier, or E2E-protected data) form a <strong>signal group</strong>. Group signals are written to a <em>shadow buffer</em> first and copied to the I-PDU atomically:</p>
+<pre data-lang="c"><code>/* Sender side (the RTE generates this when a complex data type is mapped to a signal group) */
+Com_SendSignal(ComConf_ComGroupSignal_WheelSpeedFL, &amp;fl);   /* into shadow buffer */
+Com_SendSignal(ComConf_ComGroupSignal_WheelSpeedFR, &amp;fr);
+Com_SendSignal(ComConf_ComGroupSignal_WheelSpeedQual, &amp;q);
+Com_SendSignalGroup(ComConf_ComSignalGroup_WheelSpeeds);     /* atomic copy into the I-PDU */
+
+/* Receiver side */
+Com_ReceiveSignalGroup(ComConf_ComSignalGroup_WheelSpeeds);  /* atomic copy out of the I-PDU */
+Com_ReceiveSignal(ComConf_ComGroupSignal_WheelSpeedFL_Rx, &amp;fl);</code></pre>
+
+<h2 id="txmodes">3. Transmission modes</h2>
+<p>Each Tx I-PDU has a <strong>transmission mode</strong> (<code>ComTxModeMode</code>) that defines when it is sent:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Mode</th><th>Behaviour</th><th>Key parameters</th></tr></thead>
+<tbody>
+<tr><td><code>PERIODIC</code></td><td>Sent every period, regardless of signal changes</td><td><code>ComTxModeTimePeriod</code>, <code>ComTxModeTimeOffset</code></td></tr>
+<tr><td><code>DIRECT</code></td><td>Sent when a triggering signal is written (event), optionally with n repetitions</td><td><code>ComTxModeNumberOfRepetitions</code>, <code>ComTxModeRepetitionPeriod</code></td></tr>
+<tr><td><code>MIXED</code></td><td>Periodic + additional event-triggered transmissions</td><td>All of the above</td></tr>
+<tr><td><code>NONE</code></td><td>Never sent by COM itself (only via <code>Com_TriggerIPDUSend</code> or TriggerTransmit)</td><td>—</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-9-2">
+<svg class="dg" viewBox="0 0 800 290" role="img" aria-label="Timing of periodic, direct, mixed transmission and minimum delay time">
+  <g class="s b"><text x="10" y="74">PERIODIC</text><text x="10" y="124">DIRECT</text><text x="10" y="138" class="xs">2 repetitions</text><text x="10" y="174">MIXED</text><text x="10" y="224">DIRECT</text><text x="10" y="238" class="xs">MDT = 40 ms</text></g>
+  <g class="grid"><line x1="120" y1="82" x2="790" y2="82"/><line x1="120" y1="132" x2="790" y2="132"/><line x1="120" y1="182" x2="790" y2="182"/><line x1="120" y1="232" x2="790" y2="232"/></g>
+  <g class="lnR dash"><line x1="274" y1="40" x2="274" y2="186"/><line x1="450" y1="40" x2="450" y2="186"/></g>
+  <g class="c xs b" style="fill:var(--d-mcal-s)"><text x="274" y="34">signal written</text><text x="450" y="34">signal written</text></g>
+  <!-- periodic -->
+  <g class="app"><rect x="116" y="60" width="8" height="22"/><rect x="336" y="60" width="8" height="22"/><rect x="556" y="60" width="8" height="22"/><rect x="776" y="60" width="8" height="22"/></g>
+  <!-- direct -->
+  <g class="hl"><rect x="270" y="110" width="8" height="22"/><rect x="314" y="110" width="8" height="22"/><rect x="358" y="110" width="8" height="22"/><rect x="446" y="110" width="8" height="22"/><rect x="490" y="110" width="8" height="22"/><rect x="534" y="110" width="8" height="22"/></g>
+  <text class="xs" x="300" y="104">repetition period 20 ms</text>
+  <!-- mixed -->
+  <g class="app"><rect x="116" y="160" width="8" height="22"/><rect x="336" y="160" width="8" height="22"/><rect x="556" y="160" width="8" height="22"/><rect x="776" y="160" width="8" height="22"/></g>
+  <g class="hl"><rect x="270" y="160" width="8" height="22"/><rect x="446" y="160" width="8" height="22"/></g>
+  <!-- MDT -->
+  <path class="fillR" d="M268,196 L280,196 L274,206 z"/><path class="fillR" d="M312,196 L324,196 L318,206 z"/>
+  <g class="hl"><rect x="270" y="210" width="8" height="22"/><rect x="358" y="210" width="8" height="22"/></g>
+  <rect class="mcal" x="278" y="238" width="80" height="8" opacity=".6"/><text class="xs" x="372" y="246">MDT blocks; 2nd write sent at 110 ms with latest value</text>
+  <!-- axis -->
+  <path class="ln" d="M120,268 H790"/>
+  <g class="ln"><line x1="120" y1="264" x2="120" y2="272"/><line x1="230" y1="264" x2="230" y2="272"/><line x1="340" y1="264" x2="340" y2="272"/><line x1="450" y1="264" x2="450" y2="272"/><line x1="560" y1="264" x2="560" y2="272"/><line x1="670" y1="264" x2="670" y2="272"/><line x1="780" y1="264" x2="780" y2="272"/></g>
+  <g class="c xs"><text x="120" y="284">0</text><text x="230" y="284">50</text><text x="340" y="284">100</text><text x="450" y="284">150</text><text x="560" y="284">200</text><text x="670" y="284">250</text><text x="780" y="284">300 ms</text></g>
+  <text class="xs" x="560" y="104" opacity=".9">1 + 2 repetitions per event</text>
+  <text class="xs" x="590" y="154">blue = cyclic, teal = event</text>
+</svg>
+<figcaption><b>Figure 9.2 — Transmission modes over 300 ms (period 100 ms, events at 70 ms and 150 ms).</b> Bottom row: with a <strong>Minimum Delay Time</strong> of 40 ms, a second event at 90 ms cannot be sent before 110 ms (70 + 40). MDT protects the bus from bursts caused by rapidly changing signals.</figcaption>
+</figure>
+
+<h3 id="transfer">Transfer properties (signal level)</h3>
+<p>Whether writing a signal triggers a DIRECT/MIXED transmission is decided by the signal's <code>ComTransferProperty</code>:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Transfer property</th><th>Writing the signal…</th></tr></thead>
+<tbody>
+<tr><td><code>PENDING</code></td><td>only updates the buffer; value goes out with the next (periodic) transmission</td></tr>
+<tr><td><code>TRIGGERED</code></td><td>always triggers a transmission (with repetitions)</td></tr>
+<tr><td><code>TRIGGERED_ON_CHANGE</code></td><td>triggers only if the value differs from the last one</td></tr>
+<tr><td><code>TRIGGERED_WITHOUT_REPETITION</code></td><td>triggers exactly one transmission</td></tr>
+<tr><td><code>TRIGGERED_ON_CHANGE_WITHOUT_REPETITION</code></td><td>triggers one transmission, only on change</td></tr>
+</tbody></table></div>
+
+<h3 id="tms">Transmission Mode Selector (TMS)</h3>
+<p>An I-PDU can have two modes: <code>ComTxModeTrue</code> and <code>ComTxModeFalse</code>. COM evaluates the <strong>filters</strong> (<code>ComFilter</code>) of the I-PDU's signals: if any filter result is TRUE, the TRUE mode is used, otherwise FALSE. Example: send a status frame every 1000 ms normally (FALSE mode), but every 100 ms while an error flag is set (TRUE mode). Filter algorithms include <code>ALWAYS</code>, <code>NEVER</code>, <code>MASKED_NEW_EQUALS_X</code>, <code>MASKED_NEW_DIFFERS_X</code>, <code>MASKED_NEW_DIFFERS_MASKED_OLD</code>, <code>NEW_IS_WITHIN</code>, <code>NEW_IS_OUTSIDE</code> and <code>ONE_EVERY_N</code>.</p>
+
+<h2 id="dm">4. Deadline monitoring</h2>
+<h3 id="rx-dm">Reception deadline monitoring</h3>
+<p>For each received signal (or I-PDU), COM runs a timer (<code>ComTimeout</code>) that is restarted on every reception. If it expires, COM:</p>
+<ul>
+  <li>calls the timeout notification (<code>ComTimeoutNotification</code>) → the RTE marks data as <code>RTE_E_MAX_AGE_EXCEEDED</code>;</li>
+  <li>applies the <code>ComRxDataTimeoutAction</code>: <code>NONE</code> (keep last value), <code>REPLACE</code> (init value) or <code>SUBSTITUTE</code> (configured substitution value, newer releases).</li>
+</ul>
+<p>The first timeout after starting the I-PDU group can be longer (<code>ComFirstTimeout</code>) to allow other ECUs to start up.</p>
+
+<figure class="figure" id="fig-9-3">
+<svg class="dg" viewBox="0 0 780 210" role="img" aria-label="Reception deadline monitoring timeline">
+  <text class="s b" x="10" y="44">Frames</text><text class="s b" x="10" y="96">DM timer</text><text class="s b" x="10" y="150">Signal value</text>
+  <g class="app"><rect x="96" y="26" width="8" height="24"/><rect x="176" y="26" width="8" height="24"/><rect x="256" y="26" width="8" height="24"/><rect x="336" y="26" width="8" height="24"/><rect x="676" y="26" width="8" height="24"/></g>
+  <g class="lnR"><path d="M410,30 L426,46 M426,30 L410,46"/><path d="M490,30 L506,46 M506,30 L490,46"/><path d="M570,30 L586,46 M586,30 L570,46"/></g>
+  <text class="c xs" x="500" y="20" style="fill:var(--d-mcal-s)">frames missing (sender off / bus problem)</text>
+  <g class="hl"><rect x="100" y="84" width="80" height="16"/><rect x="180" y="84" width="80" height="16"/><rect x="260" y="84" width="80" height="16"/></g>
+  <rect class="mcal" x="340" y="84" width="200" height="16"/><text class="c xs b" x="440" y="96">ComTimeout = 50 ms</text>
+  <path class="lnR" d="M540,70 V118"/><text class="xs b" x="546" y="80" style="fill:var(--d-mcal-s)">TIMEOUT → notification</text>
+  <rect class="hl" x="680" y="84" width="90" height="16"/>
+  <rect class="ecua" x="100" y="138" width="440" height="20"/><text class="c xs b" x="320" y="152">last received value (valid)</text>
+  <rect class="rte" x="540" y="138" width="140" height="20"/><text class="c xs b" x="610" y="152">REPLACE → init value</text>
+  <rect class="ecua" x="680" y="138" width="90" height="20"/><text class="c xs b" x="725" y="152">valid again</text>
+  <path class="ln" d="M80,184 H770"/>
+  <g class="c xs"><text x="100" y="200">0</text><text x="180" y="200">20</text><text x="260" y="200">40</text><text x="340" y="200">60</text><text x="540" y="200">110</text><text x="680" y="200">150 ms</text></g>
+</svg>
+<figcaption><b>Figure 9.3 — Rx deadline monitoring (cycle 20 ms, timeout 50 ms).</b> The timer is restarted by every reception. When frames stop, the timeout fires 50 ms after the last frame; with <code>REPLACE</code> the signal falls back to its init value until a frame arrives again.</figcaption>
+</figure>
+
+<h3 id="tx-dm">Transmission deadline monitoring</h3>
+<p>For Tx I-PDUs, COM can monitor that a <code>Com_TxConfirmation</code> arrives within <code>ComTimeout</code> after a transmission request. If not (e.g. the bus is off or arbitration is always lost), <code>ComTimeoutNotification</code> is called — useful for detecting that our own frames are not reaching the bus.</p>
+
+<h2 id="invalid">5. Invalid values and notifications</h2>
+<ul>
+  <li><strong>Invalid value</strong> (<code>ComSignalDataInvalidValue</code>): a sender can call <code>Com_InvalidateSignal</code> to transmit a special value (e.g. <code>0xFFFF</code>) meaning “not available”. A receiver can be configured (<code>ComDataInvalidAction</code> = <code>NOTIFY</code> or <code>REPLACE</code>) to react; the RTE returns <code>RTE_E_INVALID</code>.</li>
+  <li><strong>Notifications</strong>: <code>ComNotification</code> (Rx: new value received; Tx: transmitted), <code>ComTimeoutNotification</code>, <code>ComErrorNotification</code>, <code>ComInvalidNotification</code>. These are RTE callbacks that trigger RTE events.</li>
+  <li><strong>Callouts</strong>: <code>ComIPduCallout</code> / <code>ComIPduTriggerTransmitCallout</code> let integration code inspect or modify an I-PDU right before sending/after receiving — commonly used for alive counters, checksums or OEM-specific logic. Returning <code>FALSE</code> from an Rx callout discards the PDU.</li>
+</ul>
+
+<h2 id="ipdu-groups">6. I-PDU groups — the link to network management</h2>
+<p>I-PDUs are assigned to one or more <strong>I-PDU groups</strong> (e.g. <code>CAN1_Tx</code>, <code>CAN1_Rx</code>). An I-PDU is active if at least one of its groups is started. Stopped groups mean no transmission, no reception processing and no deadline monitoring.</p>
+<pre data-lang="c"><code>/* BswM action list "CAN1_FullCom" (generated or hand-written integration code) */
+Com_IpduGroupStart(ComConf_ComIPduGroup_CAN1_Tx, TRUE);   /* TRUE = initialize buffers   */
+Com_IpduGroupStart(ComConf_ComIPduGroup_CAN1_Rx, TRUE);
+Com_EnableReceptionDM(ComConf_ComIPduGroup_CAN1_Rx);      /* start Rx timeouts           */
+
+/* BswM action list "CAN1_NoCom" */
+Com_DisableReceptionDM(ComConf_ComIPduGroup_CAN1_Rx);
+Com_IpduGroupStop(ComConf_ComIPduGroup_CAN1_Tx);
+Com_IpduGroupStop(ComConf_ComIPduGroup_CAN1_Rx);
+/* (R4.0–R4.4 stacks use a group vector: Com_SetIpduGroup(vec, id, TRUE); Com_IpduGroupControl(vec, TRUE);) */</code></pre>
+<div class="callout pro"><div class="callout-title">In real projects</div>
+<p>The classic bug “my ECU sends application frames while the network should be asleep” or “after wake-up, frames start 2 seconds late” is almost always in the BswM rules that start/stop I-PDU groups — not in COM itself. Check which mode (ComM indication, CanSM state, NM state) the rule listens to.</p></div>
+
+<h2 id="config">7. Configuration checklist</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Container</th><th>Parameters to check</th></tr></thead>
+<tbody>
+<tr><td class="wrap"><code>ComIPdu</code></td><td class="wrap">Direction, <code>ComIPduSignalProcessing</code> (IMMEDIATE/DEFERRED), <code>ComIPduType</code> (NORMAL/TP), group refs, callout, <code>ComPduIdRef</code></td></tr>
+<tr><td class="wrap"><code>ComTxIPdu</code></td><td class="wrap"><code>ComMinimumDelayTime</code>, <code>ComTxIPduUnusedAreasDefault</code>, <code>ComTxModeTrue/False</code> (mode, period, offset, repetitions)</td></tr>
+<tr><td class="wrap"><code>ComSignal</code></td><td class="wrap">Bit position/size, endianness, type, init value, transfer property, update bit, timeout + action, notifications, filter, invalid value</td></tr>
+<tr><td class="wrap"><code>ComSignalGroup</code> / <code>ComGroupSignal</code></td><td class="wrap">Same as signal, plus array access / shadow buffer settings</td></tr>
+<tr><td class="wrap"><code>ComIPduGroup</code></td><td class="wrap">Membership of I-PDUs, hierarchy</td></tr>
+<tr><td class="wrap"><code>ComGwMapping</code></td><td class="wrap">Signal gateway source → destination(s)</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>A PERIODIC I-PDU contains a TRIGGERED signal. Does writing the signal cause an extra frame?</summary><div><p>No. Transfer properties only have an effect for DIRECT or MIXED transmission modes. In PERIODIC mode the new value simply goes out with the next cycle.</p></div></details>
+  <details><summary>What is the purpose of the Minimum Delay Time?</summary><div><p>To limit bus load: after a transmission, the same I-PDU is not sent again before MDT has elapsed, even if events occur. The latest value is sent once MDT expires.</p></div></details>
+  <details><summary>Why use <code>ComFirstTimeout</code> instead of <code>ComTimeout</code> after startup?</summary><div><p>Other ECUs may need more time to start sending after wake-up. A longer first timeout avoids false timeout reactions (and DTCs) during network startup.</p></div></details>
+  <details><summary>What happens to <code>Com_SendSignal</code> when the I-PDU's group is stopped?</summary><div><p>The value is stored but no transmission happens, and the call returns <code>COM_SERVICE_NOT_AVAILABLE</code>; the RTE maps this to <code>RTE_E_COM_STOPPED</code>.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>COM translates between signals and I-PDUs (position, size, endianness, sign).</li>
+    <li>Transmission mode (I-PDU) + transfer property (signal) + MDT decide when frames go out.</li>
+    <li>Deadline monitoring detects missing frames/confirmations and notifies the RTE.</li>
+    <li>I-PDU groups, controlled by BswM, connect COM to the network state.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 · CAN Driver, CanIf &amp; CanTrcv — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR Can driver, CAN Interface (CanIf) and CAN transceiver driver: hardware objects, controller modes, PDU modes, filtering and configuration.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="07">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 07</span> Phase 2 · Communication Stack</div>
+  <h1>CAN Driver, CanIf &amp; CanTrcv</h1>
+  <p class="lead">The bottom of the CAN stack: how the Can driver handles mailboxes and controller states, how CanIf maps PDUs to hardware and filters what comes in, and how the transceiver driver controls sleep and wake-up.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>8–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 01, 06</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain hardware objects: HTH, HRH, FullCAN, BasicCAN</li>
+    <li>Draw the CAN controller state machine</li>
+    <li>Configure CAN bit timing and sample point</li>
+    <li>List CanIf's responsibilities and key APIs</li>
+    <li>Use PDU channel modes and explain their effect</li>
+    <li>Describe transceiver modes, INH and wake-up</li>
+  </ul>
+</div>
+
+<h2 id="can-driver">1. The Can driver (MCAL)</h2>
+<p>The Can driver is the only module that touches CAN controller registers. It is microcontroller-specific and supplied with the MCAL. Its responsibilities:</p>
+<ul>
+  <li>Initialize controllers: clock source, <strong>bit timing</strong> (nominal and, for CAN FD, data phase), interrupts.</li>
+  <li>Manage <strong>hardware objects</strong> (message buffers/mailboxes) for transmission and reception.</li>
+  <li>Execute controller <strong>mode transitions</strong> (start, stop, sleep) and report them.</li>
+  <li>Detect <strong>bus-off</strong>, <strong>wake-up</strong>, Tx completion and Rx events (interrupt or polling) and notify CanIf.</li>
+</ul>
+
+<h3 id="hoh">Hardware objects: HTH, HRH, FullCAN and BasicCAN</h3>
+<p>A <strong>Hardware Object Handle (HOH)</strong> is AUTOSAR's abstract name for a mailbox (or group of mailboxes). A <strong>HTH</strong> (Hardware Transmit Handle) is used for transmission, a <strong>HRH</strong> (Hardware Receive Handle) for reception.</p>
+<ul>
+  <li><strong>FullCAN</strong> object: dedicated to exactly one CAN ID. Fast, no software filtering, but mailboxes are limited.</li>
+  <li><strong>BasicCAN</strong> object: accepts a range of IDs (hardware acceptance mask) or is shared by many Tx PDUs. CanIf must then do software filtering (Rx) or buffering (Tx).</li>
+</ul>
+
+<figure class="figure" id="fig-7-1">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Mapping of CanIf PDUs to hardware transmit and receive handles">
+  <text class="s b" x="20" y="22">TRANSMIT</text><text class="s b" x="420" y="22">RECEIVE</text>
+  <line class="grid" x1="405" y1="10" x2="405" y2="290" style="stroke-dasharray:4 4"/>
+  <text class="c xs b" x="75" y="42">CanIf Tx PDUs</text><text class="c xs b" x="235" y="42">HTH</text><text class="c xs b" x="355" y="42">Mailbox</text>
+  <rect class="svc" x="20" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="75" y="67">ESP_Status</text><text class="c xs" x="75" y="80">0x1A0 · cyclic 10 ms</text>
+  <rect class="svc" x="20" y="110" width="110" height="34" rx="5"/><text class="c xs b" x="75" y="125">NM_ECU12</text><text class="c xs" x="75" y="138">0x512</text>
+  <rect class="svc" x="20" y="156" width="110" height="34" rx="5"/><text class="c xs b" x="75" y="171">Diag_Resp</text><text class="c xs" x="75" y="184">0x7E8</text>
+  <rect class="svc" x="20" y="202" width="110" height="34" rx="5"/><text class="c xs b" x="75" y="217">Body_Info</text><text class="c xs" x="75" y="230">0x3C0</text>
+  <rect class="ecua" x="180" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="235" y="67">HTH 0 · FullCAN</text><text class="c xs" x="235" y="80">dedicated</text>
+  <rect class="ecua" x="180" y="120" width="110" height="106" rx="5"/><text class="c xs b" x="235" y="150">HTH 1 · BasicCAN</text><text class="c xs" x="235" y="166">shared by 3 PDUs</text>
+  <rect class="n" x="192" y="178" width="86" height="36" rx="4"/><text class="c xs" x="235" y="193">CanIf Tx buffer</text><text class="c xs" x="235" y="206">(if HTH busy)</text>
+  <rect class="mcal" x="320" y="52" width="70" height="34" rx="5"/><text class="c xs b" x="355" y="73">MB 0</text>
+  <rect class="mcal" x="320" y="150" width="70" height="34" rx="5"/><text class="c xs b" x="355" y="171">MB 1</text>
+  <g class="ln"><path d="M130,69 H178" marker-end="url(#arw)"/><path d="M130,127 H178" marker-end="url(#arw)"/><path d="M130,173 H178" marker-end="url(#arw)"/><path d="M130,219 H178" marker-end="url(#arw)"/><path d="M290,69 H318" marker-end="url(#arw)"/><path d="M290,167 H318" marker-end="url(#arw)"/></g>
+  <text class="xs" x="20" y="262">If HTH 1 is busy, CanIf stores the PDU (one buffer per PDU, newest overwrites)</text>
+  <text class="xs" x="20" y="276">and sends it from the TxConfirmation of the previous frame, ordered by CAN ID priority.</text>
+  <!-- Rx -->
+  <text class="c xs b" x="455" y="42">Mailbox</text><text class="c xs b" x="575" y="42">HRH</text><text class="c xs b" x="725" y="42">CanIf Rx PDUs</text>
+  <rect class="mcal" x="420" y="52" width="70" height="34" rx="5"/><text class="c xs b" x="455" y="73">MB 8</text>
+  <rect class="mcal" x="420" y="140" width="70" height="34" rx="5"/><text class="c xs b" x="455" y="161">MB 9..11</text>
+  <rect class="ecua" x="520" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="575" y="67">HRH 0 · FullCAN</text><text class="c xs" x="575" y="80">ID 0x120 only</text>
+  <rect class="ecua" x="520" y="120" width="110" height="106" rx="5"/><text class="c xs b" x="575" y="140">HRH 1 · BasicCAN</text><text class="c xs" x="575" y="155">HW mask 0x7E0–0x7EF</text>
+  <rect class="hl" x="532" y="168" width="86" height="46" rx="4"/><text class="c xs b" x="575" y="186">SW filter</text><text class="c xs" x="575" y="200">+ DLC check</text>
+  <rect class="svc" x="670" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="725" y="67">Engine_Data</text><text class="c xs" x="725" y="80">0x120 → PduR</text>
+  <rect class="svc" x="670" y="126" width="110" height="34" rx="5"/><text class="c xs b" x="725" y="141">Diag_Req</text><text class="c xs" x="725" y="154">0x7E0 → CanTp</text>
+  <rect class="svc" x="670" y="172" width="110" height="34" rx="5"/><text class="c xs b" x="725" y="187">Calib_Rx</text><text class="c xs" x="725" y="200">0x7E4 → CDD</text>
+  <g class="ln"><path d="M490,69 H518" marker-end="url(#arw)"/><path d="M490,157 H518" marker-end="url(#arw)"/><path d="M630,69 H668" marker-end="url(#arw)"/><path d="M618,180 C645,180 645,143 668,143" marker-end="url(#arw)"/><path d="M618,192 H668" marker-end="url(#arw)"/></g>
+  <path class="lnR dash" d="M618,206 C640,206 640,246 668,246" marker-end="url(#arwR)"/><text class="xs" x="672" y="250" style="fill:var(--d-mcal-s)">0x7E5: no PDU → dropped</text>
+  <text class="xs" x="420" y="276">Each PDU can route to a different upper layer (PduR, CanTp, CanNm, CDD…).</text>
+</svg>
+<figcaption><b>Figure 7.1 — Hardware object mapping.</b> Tx: several CanIf Tx PDUs may share one BasicCAN HTH (CanIf buffers and serializes them). Rx: a FullCAN HRH delivers exactly one ID; a BasicCAN HRH accepts a range and CanIf's software filter decides which Rx PDU (if any) the frame belongs to.</figcaption>
+</figure>
+
+<h3 id="bit-timing">Bit timing and sample point</h3>
+<p>Each bit is divided into <strong>time quanta (tq)</strong>. The controller samples the bus at the <strong>sample point</strong>, typically 75–87.5% of the bit time. All nodes on a bus should use the same (or very similar) sample points — OEMs specify them.</p>
+<figure class="figure" id="fig-7-2">
+<svg class="dg" viewBox="0 0 760 180" role="img" aria-label="CAN bit timing segments">
+  <rect class="hw" x="40" y="50" width="42.5" height="44"/><text class="c xs b" x="61" y="76">SYNC</text>
+  <rect class="app" x="82.5" y="50" width="255" height="44"/><text class="c s b" x="210" y="72">PROP_SEG</text><text class="c xs" x="210" y="87">6 tq</text>
+  <rect class="svc" x="337.5" y="50" width="297.5" height="44"/><text class="c s b" x="486" y="72">PHASE_SEG1</text><text class="c xs" x="486" y="87">7 tq</text>
+  <rect class="rte" x="635" y="50" width="85" height="44"/><text class="c s b" x="677" y="72">PHASE_SEG2</text><text class="c xs" x="677" y="87">2 tq</text>
+  <g class="grid"><line x1="125" y1="50" x2="125" y2="94"/><line x1="167.5" y1="50" x2="167.5" y2="94"/><line x1="210" y1="88" x2="210" y2="94"/><line x1="252.5" y1="50" x2="252.5" y2="94"/><line x1="295" y1="50" x2="295" y2="94"/><line x1="380" y1="50" x2="380" y2="94"/><line x1="422.5" y1="50" x2="422.5" y2="94"/><line x1="465" y1="50" x2="465" y2="58"/><line x1="507.5" y1="50" x2="507.5" y2="58"/><line x1="550" y1="50" x2="550" y2="94"/><line x1="592.5" y1="50" x2="592.5" y2="94"/><line x1="677.5" y1="50" x2="677.5" y2="58"/></g>
+  <path class="lnR" d="M635,30 V112" /><circle class="fillR" cx="635" cy="102" r="5"/><text class="c s b" x="635" y="24" style="fill:var(--d-mcal-s)">sample point 87.5 %</text>
+  <path class="ln" d="M40,124 H718" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="c s" x="380" y="140">1 bit = 16 tq = 2 µs at 500 kbit/s (tq = 125 ns, e.g. 80 MHz / prescaler 10)</text>
+  <path class="ln" d="M40,40 V112"/><path class="ln" d="M720,40 V112"/>
+  <text class="c xs" x="380" y="166">TSEG1 = PROP + PHASE1 = 13 tq · TSEG2 = 2 tq · SJW (resynchronization jump width) ≤ TSEG2</text>
+</svg>
+<figcaption><b>Figure 7.2 — Bit timing for 500 kbit/s with an 87.5% sample point.</b> In the Can driver this is configured in <code>CanControllerBaudrateConfig</code> (<code>CanControllerPropSeg</code>, <code>CanControllerSeg1</code>, <code>CanControllerSeg2</code>, <code>CanControllerSyncJumpWidth</code>); CAN FD adds a separate data-phase configuration (<code>CanControllerFdBaudrateConfig</code>).</figcaption>
+</figure>
+
+<h3 id="ctrl-states">Controller state machine</h3>
+<figure class="figure narrow" id="fig-7-3">
+<svg class="dg" viewBox="0 0 760 285" role="img" aria-label="CAN controller state machine">
+  <rect class="n" x="40" y="120" width="130" height="44" rx="22"/><text class="c b" x="105" y="147">UNINIT</text>
+  <rect class="ecua" x="300" y="20" width="160" height="44" rx="22"/><text class="c b" x="380" y="47">STARTED</text>
+  <rect class="rte" x="300" y="120" width="160" height="44" rx="22"/><text class="c b" x="380" y="147">STOPPED</text>
+  <rect class="svc" x="300" y="220" width="160" height="44" rx="22"/><text class="c b" x="380" y="247">SLEEP</text>
+  <path class="ln" d="M170,142 H298" marker-end="url(#arw)"/><text class="c s m" x="234" y="134">Can_Init()</text>
+  <path class="ln" d="M350,120 V66" marker-end="url(#arw)"/><text class="e s" x="340" y="92">CAN_CS_STARTED</text>
+  <path class="ln" d="M410,64 V118" marker-end="url(#arw)"/><text class="s" x="420" y="88">CAN_CS_STOPPED</text>
+  <path class="lnR" d="M460,50 C560,60 560,130 462,138" marker-end="url(#arwR)"/><text class="s" x="545" y="92" style="fill:var(--d-mcal-s)">bus-off (HW)</text><text class="s" x="545" y="106" style="fill:var(--d-mcal-s)">→ CanIf_ControllerBusOff()</text>
+  <path class="ln" d="M410,164 V218" marker-end="url(#arw)"/><text class="s" x="420" y="194">CAN_CS_SLEEP</text>
+  <path class="ln" d="M350,220 V166" marker-end="url(#arw)"/><text class="e s" x="340" y="188">CAN_CS_STOPPED</text><text class="e xs" x="340" y="202">(wake-up / request)</text>
+  <text class="xs" x="470" y="245">bus activity in SLEEP → wake-up detected</text><text class="xs" x="470" y="258">→ EcuM / CanIf_CheckWakeup()</text>
+  <text class="xs" x="480" y="18">every transition is confirmed with</text><text class="xs" x="480" y="31">CanIf_ControllerModeIndication()</text>
+</svg>
+<figcaption><b>Figure 7.3 — CAN controller states (R4.3+ naming).</b> Requests come from CanSM via <code>CanIf_SetControllerMode()</code> → <code>Can_SetControllerMode()</code>. Older releases used transitions <code>CAN_T_START / CAN_T_STOP / CAN_T_SLEEP / CAN_T_WAKEUP</code>. SLEEP can only be entered from STOPPED.</figcaption>
+</figure>
+
+<h3 id="can-api">Can driver API essentials</h3>
+<pre data-lang="c"><code>typedef struct {
+    PduIdType  swPduHandle;  /* CanIf's Tx PDU id, returned in CanIf_TxConfirmation() */
+    uint8      length;       /* DLC in bytes (0..8, or up to 64 for CAN FD)            */
+    Can_IdType id;           /* CAN ID; bit 31 = extended ID, bit 30 = CAN FD frame     */
+    uint8     *sdu;          /* pointer to payload                                      */
+} Can_PduType;
+
+void           Can_Init(const Can_ConfigType *Config);
+Std_ReturnType Can_SetControllerMode(uint8 Controller, Can_ControllerStateType Transition);
+Std_ReturnType Can_Write(Can_HwHandleType Hth, const Can_PduType *PduInfo); /* E_OK / E_NOT_OK / CAN_BUSY */
+void           Can_MainFunction_Write(void);   /* polling variants of the ISR processing */
+void           Can_MainFunction_Read(void);
+void           Can_MainFunction_BusOff(void);
+void           Can_MainFunction_Wakeup(void);
+void           Can_MainFunction_Mode(void);    /* polls mode transitions, always present  */</code></pre>
+
+<h2 id="canif">2. CanIf — the CAN Interface</h2>
+<p>CanIf sits between the bus-independent upper layers and the hardware-specific drivers. It gives every upper layer a uniform view of all CAN controllers and transceivers of the ECU — even if they come from different drivers (e.g. on-chip CAN and an external SPI-CAN controller).</p>
+
+<div class="card-grid">
+  <div class="card"><h4>📤 Tx handling</h4><p>Maps Tx PDU → CAN ID, DLC, HTH; calls <code>Can_Write</code>; buffers when busy; routes TxConfirmation to the right upper layer.</p></div>
+  <div class="card"><h4>📥 Rx handling</h4><p>HRH → software filter → Rx PDU; DLC check; dispatches <code>&lt;Up&gt;_RxIndication</code> to PduR, CanTp, CanNm, CDD…</p></div>
+  <div class="card"><h4>🎛️ Mode control</h4><p>Controller modes (<code>CanIf_SetControllerMode</code>), transceiver modes, and per-channel PDU modes.</p></div>
+  <div class="card"><h4>⏰ Wake-up &amp; bus-off</h4><p>Wake-up checks/validation for EcuM; forwards bus-off to CanSM; Tx confirmation state for bus-off recovery.</p></div>
+</div>
+
+<h3 id="canif-api">Key CanIf APIs</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>API</th><th>Called by</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>CanIf_Transmit(TxPduId, PduInfoPtr)</code></td><td>PduR, CanTp, CanNm, CDD</td><td>Request transmission of an L-PDU</td></tr>
+<tr><td><code>CanIf_RxIndication(Mailbox, PduInfoPtr)</code></td><td>Can driver</td><td>Frame received in HRH (<code>Mailbox</code> = CanId + Hoh + ControllerId)</td></tr>
+<tr><td><code>CanIf_TxConfirmation(CanTxPduId)</code></td><td>Can driver</td><td>Frame was transmitted successfully</td></tr>
+<tr><td><code>CanIf_ControllerBusOff(ControllerId)</code></td><td>Can driver</td><td>Bus-off detected → forwarded to <code>CanSM_ControllerBusOff()</code></td></tr>
+<tr><td><code>CanIf_SetControllerMode(ControllerId, Mode)</code></td><td>CanSM</td><td>Start/stop/sleep a controller</td></tr>
+<tr><td><code>CanIf_SetPduMode(ControllerId, PduModeRequest)</code></td><td>CanSM</td><td>Enable/disable Tx/Rx of all PDUs on a channel</td></tr>
+<tr><td><code>CanIf_SetTrcvMode(TransceiverId, Mode)</code></td><td>CanSM</td><td>Transceiver NORMAL / STANDBY / SLEEP</td></tr>
+<tr><td><code>CanIf_CheckWakeup(WakeupSource)</code></td><td>EcuM</td><td>Ask drivers whether a wake-up occurred</td></tr>
+<tr><td><code>CanIf_CheckValidation(WakeupSource)</code></td><td>EcuM</td><td>Was a valid frame received after wake-up? (wake-up validation)</td></tr>
+<tr><td><code>CanIf_GetTxConfirmationState(ControllerId)</code></td><td>CanSM</td><td>Used to decide bus-off recovery success</td></tr>
+<tr><td><code>CanIf_SetDynamicTxId(CanTxPduId, CanId)</code></td><td>Upper layer</td><td>Change the CAN ID of a dynamic Tx PDU at runtime</td></tr>
+</tbody></table></div>
+
+<h3 id="pdu-modes">PDU channel modes</h3>
+<p>Independently of the controller state, CanIf can block PDUs per channel. CanSM uses this to implement ComM's communication modes:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Mode</th><th>Tx</th><th>Rx</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td><code>CANIF_OFFLINE</code></td><td>✗ blocked</td><td>✗ blocked</td><td>No communication (bus asleep or stopped)</td></tr>
+<tr><td><code>CANIF_TX_OFFLINE</code></td><td>✗ blocked</td><td>✓</td><td>Silent communication — listen only (e.g. ComM SILENT, passive startup phases)</td></tr>
+<tr><td><code>CANIF_TX_OFFLINE_ACTIVE</code></td><td>simulated (confirmed without sending)</td><td>✓</td><td>Tx simulation, e.g. during bus-off recovery tests or special diagnostic modes</td></tr>
+<tr><td><code>CANIF_ONLINE</code></td><td>✓</td><td>✓</td><td>Full communication</td></tr>
+</tbody></table></div>
+
+<h3 id="canif-rx-cb">Rx indication in practice</h3>
+<pre data-lang="c"><code>/* R4.2+ signature: the driver passes the mailbox (CanId, Hoh, ControllerId) */
+void CanIf_RxIndication(const Can_HwType *Mailbox, const PduInfoType *PduInfoPtr)
+{
+    /* 1. find Rx PDUs configured for this HRH (Mailbox-&gt;Hoh)                       */
+    /* 2. software filtering by Mailbox-&gt;CanId (linear / binary search / table)     */
+    /* 3. optional DLC check: PduInfoPtr-&gt;SduLength &gt;= configured DLC               */
+    /* 4. if the channel's PDU mode allows Rx, call the configured upper layer:     */
+    /*      PduR_CanIfRxIndication(), CanTp_RxIndication(), CanNm_RxIndication()… */
+    /* 5. optionally store the PDU for CanIf_ReadRxPduData() (polling API)          */
+}</code></pre>
+
+<div class="callout warn"><div class="callout-title">DLC check gotcha</div>
+<p>If a sender transmits a frame shorter than configured (e.g. DLC 6 instead of 8), CanIf's DLC check rejects it silently (a DET/DEM may be reported). On the bus trace the frame is there, but COM never sees it and its deadline monitoring times out. Always compare DLCs in the trace with the configuration.</p></div>
+
+<h2 id="cantrcv">3. CanTrcv — the transceiver driver</h2>
+<p>The transceiver converts logic signals to bus levels — and, importantly for NM, it controls <strong>low-power modes and wake-up</strong>. Many transceivers have an <strong>INH</strong> pin that switches the ECU's voltage regulator: when the transceiver goes to SLEEP, INH goes off and the whole ECU powers down; a wake-up on the bus switches INH on and the ECU boots.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Transceiver mode</th><th>Bus</th><th>Wake-up detection</th><th>Typical power</th></tr></thead>
+<tbody>
+<tr><td><code>CANTRCV_TRCVMODE_NORMAL</code></td><td>Tx + Rx</td><td>—</td><td>Full</td></tr>
+<tr><td><code>CANTRCV_TRCVMODE_STANDBY</code></td><td>No Tx, low-power receiver</td><td>✓ (wake-up pattern on bus, local WAKE pin)</td><td>Low, INH still on (ECU powered)</td></tr>
+<tr><td><code>CANTRCV_TRCVMODE_SLEEP</code></td><td>Off</td><td>✓</td><td>Lowest, INH off → ECU unpowered</td></tr>
+</tbody></table></div>
+<p>Wake-up on CAN is triggered by a <strong>Wake-Up Pattern (WUP)</strong>: dominant/recessive phases of a certain length (any normal frame produces it). Newer <em>selective wake-up</em> transceivers (ISO 11898-2:2016, formerly 11898-6) only wake up on specific <strong>Wake-Up Frames (WUF)</strong> — the hardware basis of <a href="../03-network-management/17-partial-networking.html">partial networking</a>.</p>
+<pre data-lang="c"><code>Std_ReturnType CanTrcv_SetOpMode(uint8 Transceiver, CanTrcv_TrcvModeType OpMode);
+Std_ReturnType CanTrcv_GetBusWuReason(uint8 Transceiver, CanTrcv_TrcvWakeupReasonType *reason);
+Std_ReturnType CanTrcv_CheckWakeup(uint8 Transceiver);        /* called via CanIf_CheckWakeup */
+Std_ReturnType CanTrcv_ClearTrcvWufFlag(uint8 Transceiver);   /* selective wake-up (PN) */</code></pre>
+
+<h2 id="config">4. Configuration checklist</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Module / container</th><th>Key parameters</th><th>What to verify</th></tr></thead>
+<tbody>
+<tr><td>Can / <code>CanController</code></td><td>Baud rate, sample point, CAN FD data rate, processing (interrupt/polling), wake-up support</td><td>Matches OEM bit timing spec; clock source from Mcu</td></tr>
+<tr><td>Can / <code>CanHardwareObject</code></td><td><code>CanObjectType</code> (TRANSMIT/RECEIVE), <code>CanHandleType</code> (FULL/BASIC), <code>CanIdType</code>, filter mask/code</td><td>Enough mailboxes; FullCAN for critical frames; mask covers needed range</td></tr>
+<tr><td>CanIf / <code>CanIfTxPduCfg</code></td><td>CAN ID, ID type (standard/extended/FD), DLC, HTH ref, upper layer, TxConfirmation callback, buffer</td><td>ID &amp; DLC match the database; correct upper layer (PduR vs CanNm vs CanTp)</td></tr>
+<tr><td>CanIf / <code>CanIfRxPduCfg</code></td><td>CAN ID (or range), DLC, DLC check, HRH ref, upper layer, RxIndication callback</td><td>NM Rx range (e.g. 0x500–0x57F) routed to CanNm</td></tr>
+<tr><td>CanIf / <code>CanIfCtrlCfg</code>, <code>CanIfTrcvCfg</code></td><td>Controller/transceiver references, wake-up support</td><td>Wake-up source refs for EcuM</td></tr>
+<tr><td>CanTrcv / <code>CanTrcvChannel</code></td><td>Init state, wake-up by bus, PN configuration, SPI/DIO access</td><td>Matches hardware schematic</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why can't all Rx frames use FullCAN objects?</summary><div><p>Controllers have a limited number of mailboxes (e.g. 32–64) while an ECU may receive hundreds of IDs. BasicCAN objects with masks plus CanIf software filtering handle the rest.</p></div></details>
+  <details><summary>What does <code>CAN_BUSY</code> from <code>Can_Write</code> cause in CanIf?</summary><div><p>If Tx buffering is configured, CanIf stores the PDU and retries when the HTH becomes free (typically in the TxConfirmation of the frame currently in the mailbox). Without buffering, the transmit request fails and the upper layer gets <code>E_NOT_OK</code>.</p></div></details>
+  <details><summary>Which module asks CanIf to change the PDU mode, and why?</summary><div><p>CanSM — to implement ComM communication modes (offline, silent/listen-only, online) without changing the controller state.</p></div></details>
+  <details><summary>What is the INH pin used for?</summary><div><p>It switches the ECU's power supply. In transceiver SLEEP mode INH is released and the ECU powers down; a bus wake-up re-activates INH and the ECU starts up.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>The Can driver manages mailboxes (HTH/HRH), bit timing, controller modes, bus-off and wake-up detection.</li>
+    <li>CanIf maps PDUs ↔ CAN IDs/HOHs, filters and dispatches Rx, buffers Tx, and is the control point for CanSM.</li>
+    <li>PDU channel modes (OFFLINE/TX_OFFLINE/ONLINE) implement no/silent/full communication.</li>
+    <li>The transceiver controls low power and wake-up — the physical basis of network management.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

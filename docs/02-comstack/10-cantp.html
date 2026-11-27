@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10 · CanTp &amp; the Diagnostic Path — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="CAN Transport Protocol (ISO 15765-2) in AUTOSAR: frame types, flow control, timers, addressing formats, CAN FD and the diagnostic path to Dcm.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="10">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 10</span> Phase 2 · Communication Stack</div>
+  <h1>CanTp &amp; the Diagnostic Path</h1>
+  <p class="lead">A CAN frame carries 8 bytes, but a diagnostic response or a flash block can be thousands. CanTp implements ISO 15765-2 (“ISO-TP”) to segment and reassemble such messages — and it is the road every UDS request takes to reach Dcm.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>8–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 06–08</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Decode SF, FF, CF and FC frames by hand</li>
+    <li>Explain block size, STmin and WAIT flow control</li>
+    <li>Name the six N_xx timers and who runs them</li>
+    <li>Choose an addressing format and padding</li>
+    <li>Follow a UDS request from tester to Dcm and back</li>
+    <li>Explain how diagnostics interacts with ComM and COM</li>
+  </ul>
+</div>
+
+<h2 id="frames">1. ISO-TP frame types</h2>
+<p>CanTp adds a <strong>Protocol Control Information (PCI)</strong> header in the first byte(s) of each frame. The upper nibble of byte 0 tells the frame type:</p>
+
+<figure class="figure" id="fig-10-1">
+<svg class="dg" viewBox="0 0 780 240" role="img" aria-label="ISO-TP PCI layouts for single, first, consecutive and flow control frames">
+  <g class="c xs b"><text x="188" y="18">Byte 0</text><text x="264" y="18">Byte 1</text><text x="340" y="18">Byte 2</text><text x="416" y="18">Byte 3</text><text x="492" y="18">Byte 4</text><text x="568" y="18">Byte 5</text><text x="644" y="18">Byte 6</text><text x="720" y="18">Byte 7</text></g>
+  <g class="s b"><text x="10" y="50">Single Frame</text><text x="10" y="100">First Frame</text><text x="10" y="150">Consecutive</text><text x="10" y="200">Flow Control</text></g>
+  <g class="xs"><text x="10" y="64">SF</text><text x="10" y="114">FF</text><text x="10" y="164">CF</text><text x="10" y="214">FC</text></g>
+  <!-- SF -->
+  <rect class="rte" x="150" y="30" width="76" height="36"/><line class="grid" x1="188" y1="30" x2="188" y2="66"/><text class="c m" x="169" y="53">0</text><text class="c m" x="207" y="53">L</text>
+  <rect class="hl" x="226" y="30" width="532" height="36"/><text class="c s" x="492" y="53">data bytes 1…7 (length L = 1…7)</text>
+  <!-- FF -->
+  <rect class="rte" x="150" y="80" width="152" height="36"/><line class="grid" x1="188" y1="80" x2="188" y2="116"/><line class="grid" x1="226" y1="80" x2="226" y2="116"/><text class="c m" x="169" y="103">1</text><text class="c m" x="245" y="103">FF_DL (12 bit)</text>
+  <rect class="hl" x="302" y="80" width="456" height="36"/><text class="c s" x="530" y="103">first 6 data bytes (total length 8…4095)</text>
+  <!-- CF -->
+  <rect class="rte" x="150" y="130" width="76" height="36"/><line class="grid" x1="188" y1="130" x2="188" y2="166"/><text class="c m" x="169" y="153">2</text><text class="c m" x="207" y="153">SN</text>
+  <rect class="hl" x="226" y="130" width="532" height="36"/><text class="c s" x="492" y="153">next 7 data bytes · SN = 1,2,…,F,0,1… (wraps)</text>
+  <!-- FC -->
+  <rect class="rte" x="150" y="180" width="76" height="36"/><line class="grid" x1="188" y1="180" x2="188" y2="216"/><text class="c m" x="169" y="203">3</text><text class="c m" x="207" y="203">FS</text>
+  <rect class="svc" x="226" y="180" width="76" height="36"/><text class="c m" x="264" y="203">BS</text>
+  <rect class="svc" x="302" y="180" width="76" height="36"/><text class="c m" x="340" y="203">STmin</text>
+  <rect class="n" x="378" y="180" width="380" height="36"/><text class="c s" x="568" y="203" style="fill:var(--d-muted)">unused / padding</text>
+  <g class="grid"><line x1="302" y1="30" x2="302" y2="38"/><line x1="378" y1="30" x2="378" y2="38"/><line x1="454" y1="30" x2="454" y2="38"/><line x1="530" y1="30" x2="530" y2="38"/><line x1="606" y1="30" x2="606" y2="38"/><line x1="682" y1="30" x2="682" y2="38"/>
+  <line x1="378" y1="80" x2="378" y2="88"/><line x1="454" y1="80" x2="454" y2="88"/><line x1="530" y1="80" x2="530" y2="88"/><line x1="606" y1="80" x2="606" y2="88"/><line x1="682" y1="80" x2="682" y2="88"/>
+  <line x1="302" y1="130" x2="302" y2="138"/><line x1="378" y1="130" x2="378" y2="138"/><line x1="454" y1="130" x2="454" y2="138"/><line x1="530" y1="130" x2="530" y2="138"/><line x1="606" y1="130" x2="606" y2="138"/><line x1="682" y1="130" x2="682" y2="138"/></g>
+  <text class="xs" x="10" y="234">Normal addressing, classical CAN. With extended/mixed addressing byte 0 carries the target address (N_TA/N_AE) and the PCI shifts by one byte.</text>
+</svg>
+<figcaption><b>Figure 10.1 — PCI layouts.</b> FS = Flow Status (0 = Continue To Send, 1 = Wait, 2 = Overflow). BS = Block Size (number of CFs before the next FC; 0 = no further FC). STmin = minimum separation time between CFs (0x00–0x7F = 0–127 ms, 0xF1–0xF9 = 100–900 µs).</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Frame</th><th>Sent by</th><th>When</th><th>CAN FD extension</th></tr></thead>
+<tbody>
+<tr><td><b>SF</b> Single Frame</td><td>Sender</td><td>Whole message fits into one frame (≤ 7 bytes)</td><td>Escape SF: <code>00 LL</code> → up to 62 bytes in a 64-byte frame</td></tr>
+<tr><td><b>FF</b> First Frame</td><td>Sender</td><td>Start of a segmented message; announces total length</td><td>Escape FF: <code>10 00</code> + 32-bit length → messages &gt; 4095 bytes</td></tr>
+<tr><td><b>CF</b> Consecutive Frame</td><td>Sender</td><td>Following segments, numbered with a 4-bit sequence number</td><td>Up to 63 data bytes per CF</td></tr>
+<tr><td><b>FC</b> Flow Control</td><td>Receiver</td><td>After FF and after every BS consecutive frames</td><td>—</td></tr>
+</tbody></table></div>
+
+<h3 id="example">A real trace: reading the VIN</h3>
+<pre data-lang="trace"><code>ID     Data                          Type  Meaning
+0x7E0  03 22 F1 90 55 55 55 55       SF    len 3: ReadDataByIdentifier, DID 0xF190 (VIN)
+0x7E8  10 14 62 F1 90 57 56 57       FF    len 0x014 = 20: positive response 62 F1 90 + "WVW"
+0x7E0  30 00 00 55 55 55 55 55       FC    CTS, BS = 0 (send all), STmin = 0 ms
+0x7E8  21 5A 5A 5A 31 4A 5A 33       CF    SN 1: "ZZZ1JZ3"
+0x7E8  22 57 31 32 33 34 35 36       CF    SN 2: "W123456"        → VIN = WVWZZZ1JZ3W123456
+(0x55 = padding byte, configured with CanTpPaddingActivation / padding value)</code></pre>
+
+<h2 id="flow">2. Segmented transfer and flow control</h2>
+<figure class="figure" id="fig-10-2">
+<svg class="dg" viewBox="0 0 760 350" role="img" aria-label="Segmented transfer sequence with flow control and timers">
+  <rect class="svc" x="60" y="10" width="140" height="34" rx="6"/><text class="c b" x="130" y="32">Sender CanTp</text>
+  <rect class="svc" x="560" y="10" width="140" height="34" rx="6"/><text class="c b" x="630" y="32">Receiver CanTp</text>
+  <g class="life"><line x1="130" y1="44" x2="130" y2="340"/><line x1="630" y1="44" x2="630" y2="340"/></g>
+  <g class="ln">
+    <path d="M130,66 L628,78" marker-end="url(#arw)"/>
+    <path d="M630,112 L132,124" marker-end="url(#arw)"/>
+    <path d="M130,146 L628,158" marker-end="url(#arw)"/>
+    <path d="M130,188 L628,200" marker-end="url(#arw)"/>
+    <path d="M630,232 L132,244" marker-end="url(#arw)"/>
+    <path d="M130,266 L628,278" marker-end="url(#arw)"/>
+    <path d="M130,306 L628,318" marker-end="url(#arw)"/>
+  </g>
+  <g class="m"><text x="300" y="64">FF (length 40)</text><text x="300" y="110">FC: CTS, BS = 2, STmin = 10 ms</text><text x="300" y="144">CF SN=1</text><text x="300" y="186">CF SN=2</text><text x="300" y="230">FC: CTS (next block)</text><text x="300" y="264">CF SN=3</text><text x="300" y="304">CF SN=4 … last</text></g>
+  <path class="lnP" d="M110,68 V122"/><text class="e xs b" x="104" y="98" style="fill:var(--d-nm-s)">N_Bs</text>
+  <path class="lnA" d="M110,148 V188"/><text class="e xs b" x="104" y="172" style="fill:var(--d-hl-s)">≥ STmin</text>
+  <path class="lnP" d="M650,80 V112"/><text class="xs b" x="656" y="100" style="fill:var(--d-nm-s)">N_Br</text>
+  <path class="lnP" d="M650,160 V200"/><text class="xs b" x="656" y="184" style="fill:var(--d-nm-s)">N_Cr</text>
+  <path class="lnP" d="M110,190 V242"/><text class="e xs b" x="104" y="222" style="fill:var(--d-nm-s)">N_Bs</text>
+  <text class="xs" x="150" y="336">Sender: after FF and after each block of BS frames, wait for FC (N_Bs). Receiver: expect next CF within N_Cr.</text>
+</svg>
+<figcaption><b>Figure 10.2 — Segmented transfer with block size 2.</b> The receiver controls the pace: block size limits how many CFs come before the next FC, STmin sets the minimum gap. If the receiver needs time, it sends FC.WAIT (bounded by <code>CanTpRxWftMax</code>).</figcaption>
+</figure>
+
+<h3 id="timers">The N_xx timers</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Timer</th><th>Side</th><th>Measures</th><th>On expiry</th><th>Typical (ISO)</th></tr></thead>
+<tbody>
+<tr><td><code>N_As</code></td><td>Sender</td><td>Time from <code>CanIf_Transmit</code> until TxConfirmation of any N-PDU</td><td>Abort, <code>E_NOT_OK</code> to upper layer</td><td>1000 ms</td></tr>
+<tr><td><code>N_Bs</code></td><td>Sender</td><td>Time waiting for an FC</td><td>Abort Tx</td><td>1000 ms</td></tr>
+<tr><td><code>N_Cs</code></td><td>Sender</td><td>Time until the next CF is sent (performance)</td><td>—</td><td>&lt; 0.9 × N_Cr</td></tr>
+<tr><td><code>N_Ar</code></td><td>Receiver</td><td>Time from transmit request of FC until its confirmation</td><td>Abort Rx</td><td>1000 ms</td></tr>
+<tr><td><code>N_Br</code></td><td>Receiver</td><td>Time until the next FC is sent (performance)</td><td>Send FC.WAIT if buffer not ready</td><td>&lt; 0.9 × N_Bs</td></tr>
+<tr><td><code>N_Cr</code></td><td>Receiver</td><td>Time waiting for the next CF</td><td>Abort Rx, <code>E_NOT_OK</code> to upper layer</td><td>1000 ms</td></tr>
+</tbody></table></div>
+<div class="callout tip"><div class="callout-title">Remember it like this</div>
+<p><strong>A</strong> = <em>Acknowledge</em> (CAN-level Tx confirmation), <strong>B</strong> = <em>Block</em> (waiting around Flow Control), <strong>C</strong> = <em>Consecutive</em> frames. Suffix <strong>s</strong> = sender, <strong>r</strong> = receiver.</p></div>
+
+<h2 id="addressing">3. Addressing formats and target types</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Format</th><th>Address info in</th><th>Payload of SF</th><th>Typical use</th></tr></thead>
+<tbody>
+<tr><td><code>CANTP_STANDARD</code> (normal)</td><td>CAN ID only (e.g. 0x7E0/0x7E8)</td><td>7 bytes</td><td>Most OEM diagnostics on 11-bit IDs</td></tr>
+<tr><td><code>CANTP_NORMALFIXED</code></td><td>29-bit ID with source/target address fields</td><td>7 bytes</td><td>J1939-style / some OEMs (0x18DA<i>TA</i><i>SA</i>)</td></tr>
+<tr><td><code>CANTP_EXTENDED</code></td><td>CAN ID + first data byte = target address</td><td>6 bytes</td><td>Gateways addressing sub-ECUs</td></tr>
+<tr><td><code>CANTP_MIXED</code> / <code>MIXED29BIT</code></td><td>CAN ID + first byte = address extension</td><td>6 bytes</td><td>Remote diagnostics through gateways</td></tr>
+</tbody></table></div>
+<p><strong>Physical</strong> addressing (<code>CANTP_PHYSICAL</code>) targets one ECU; <strong>functional</strong> addressing (<code>CANTP_FUNCTIONAL</code>, e.g. ID 0x7DF) targets all ECUs at once and allows only Single Frames.</p>
+
+<h2 id="diag-path">4. The diagnostic path</h2>
+<p>Diagnostics is the main user of CanTp. A UDS request travels: tester → CAN → CanIf → CanTp → PduR → Dcm. Dcm consists of three sub-layers: <strong>DSL</strong> (session layer: timing P2/P2*, sessions, protocol handling), <strong>DSD</strong> (service dispatcher: is the service allowed in this session/security level?) and <strong>DSP</strong> (service processing: reads DIDs, routines, DTCs…).</p>
+
+<figure class="figure" id="fig-10-3">
+<svg class="dg" viewBox="0 0 760 360" role="img" aria-label="Diagnostic path from tester through CanIf, CanTp and PduR to Dcm, and Dcm's interaction with ComM and BswM">
+  <rect class="hw" x="40" y="14" width="290" height="38" rx="8"/><text class="c b" x="185" y="38">Diagnostic tester</text>
+  <rect class="hw" x="40" y="62" width="290" height="16" rx="4"/><text class="c xs b" x="185" y="74">CAN bus · 0x7E0 (phys) / 0x7DF (func) → 0x7E8</text>
+  <rect class="ecua" x="40" y="94" width="290" height="34" rx="6"/><text class="c b" x="185" y="116">CanIf</text>
+  <rect class="svc" x="40" y="142" width="290" height="38" rx="6"/><text class="c b" x="185" y="160">CanTp</text><text class="c xs" x="185" y="174">segmentation · flow control · N_xx timers</text>
+  <rect class="hl" x="40" y="194" width="290" height="34" rx="6"/><text class="c b" x="185" y="216">PduR (TP routing)</text>
+  <rect class="svc" x="40" y="242" width="290" height="104" rx="8"/><text class="c b" x="185" y="262">Dcm</text>
+  <rect class="n" x="54" y="274" width="80" height="58" rx="6"/><text class="c b" x="94" y="298">DSL</text><text class="c xs" x="94" y="314">sessions, P2</text>
+  <rect class="n" x="144" y="274" width="80" height="58" rx="6"/><text class="c b" x="184" y="298">DSD</text><text class="c xs" x="184" y="314">dispatch</text>
+  <rect class="n" x="234" y="274" width="82" height="58" rx="6"/><text class="c b" x="275" y="298">DSP</text><text class="c xs" x="275" y="314">processing</text>
+  <g class="ln"><path d="M185,52 V60" /><path d="M185,78 V92" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M185,128 V140" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M185,180 V192" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M185,228 V240" marker-start="url(#arw)" marker-end="url(#arw)"/></g>
+  <rect class="nm" x="440" y="110" width="290" height="56" rx="8"/><text class="c b" x="585" y="132">ComM</text><text class="c xs" x="585" y="148">ComM_DCM_ActiveDiagnostic() → channel</text><text class="c xs" x="585" y="160">stays in FULL_COMMUNICATION</text>
+  <rect class="svc" x="440" y="186" width="290" height="56" rx="8"/><text class="c b" x="585" y="208">BswM</text><text class="c xs" x="585" y="224">session change, ECU reset, 0x28 CommunicationControl</text><text class="c xs" x="585" y="236">→ start/stop COM I-PDU groups</text>
+  <rect class="app" x="440" y="262" width="290" height="56" rx="8"/><text class="c b" x="585" y="284">Dem · NvM · SWCs (via RTE)</text><text class="c xs" x="585" y="300">DTC memory · data identifiers · routines</text>
+  <g class="lnP"><path d="M330,256 C385,256 385,138 438,138" marker-end="url(#arwP)"/></g>
+  <g class="ln"><path d="M330,290 C390,290 390,214 438,214" marker-end="url(#arw)"/><path d="M316,312 C380,312 380,290 438,290" marker-end="url(#arw)"/></g>
+</svg>
+<figcaption><b>Figure 10.3 — The diagnostic path and its side effects.</b> When a tester opens a non-default session, Dcm tells ComM that diagnostics is active, so the network will not go to sleep in the middle of a diagnostic job. UDS service 0x28 (CommunicationControl) makes BswM stop normal COM transmission — e.g. during flashing.</figcaption>
+</figure>
+
+<h3 id="uds">UDS services you should know</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>SID</th><th>Service</th><th>ComStack/NM relevance</th></tr></thead>
+<tbody>
+<tr><td><code>0x10</code></td><td>DiagnosticSessionControl</td><td>Non-default session → ComM active diagnostic (keeps bus awake); S3 timeout returns to default</td></tr>
+<tr><td><code>0x11</code></td><td>ECUReset</td><td>BswM/EcuM perform reset after positive response is sent</td></tr>
+<tr><td><code>0x22</code> / <code>0x2E</code></td><td>Read / Write DataByIdentifier</td><td>Typical multi-frame responses via CanTp</td></tr>
+<tr><td><code>0x19</code> / <code>0x14</code></td><td>Read / Clear DTC information</td><td>Read communication DTCs (timeouts, bus-off)</td></tr>
+<tr><td><code>0x27</code></td><td>SecurityAccess</td><td>Seed/key before protected services</td></tr>
+<tr><td><code>0x28</code></td><td>CommunicationControl</td><td>Disable/enable Tx/Rx of normal (and/or NM) messages</td></tr>
+<tr><td><code>0x3E</code></td><td>TesterPresent</td><td>Keeps the non-default session alive (often functional, suppress response <code>3E 80</code>)</td></tr>
+<tr><td><code>0x85</code></td><td>ControlDTCSetting</td><td>Stop DTC recording during flashing</td></tr>
+<tr><td><code>0x31</code></td><td>RoutineControl</td><td>Erase memory, check programming dependencies</td></tr>
+<tr><td><code>0x34 / 0x36 / 0x37</code></td><td>RequestDownload / TransferData / RequestTransferExit</td><td>Flashing — large CanTp transfers, often with CAN FD</td></tr>
+</tbody></table></div>
+<p>Negative responses look like <code>7F &lt;SID&gt; &lt;NRC&gt;</code>; for example <code>7F 22 31</code> (requestOutOfRange) or <code>7F 31 78</code> (responsePending — Dcm needs more time, P2* applies).</p>
+
+<h2 id="config">5. CanTp configuration checklist</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>CanTpChannel</code> / <code>CanTpChannelMode</code></td><td>Channels run in parallel; half or full duplex</td></tr>
+<tr><td><code>CanTpRxNSdu</code> / <code>CanTpTxNSdu</code></td><td>One per diagnostic connection direction; reference PduR/EcucPdu</td></tr>
+<tr><td><code>CanTpRxNPdu</code>, <code>CanTpTxNPdu</code>, <code>CanTpRxFcNPdu</code>, <code>CanTpTxFcNPdu</code></td><td>The CanIf PDUs used for data and flow control</td></tr>
+<tr><td><code>CanTpAddressingFormat</code>, <code>CanTpRxTaType</code></td><td>Standard/extended/mixed…; physical/functional</td></tr>
+<tr><td><code>CanTpBs</code>, <code>CanTpSTmin</code>, <code>CanTpRxWftMax</code></td><td>Values we send in our FCs; max number of FC.WAIT</td></tr>
+<tr><td><code>CanTpNas/Nbs/Ncs/Nar/Nbr/Ncr</code></td><td>Timers (seconds, multiple of the main function period)</td></tr>
+<tr><td><code>CanTpPaddingActivation</code>, <code>CanTpPaddingByte</code></td><td>Fill unused bytes (frames always 8 bytes long), required by most OEMs. With padding active, received frames shorter than 8 bytes may be rejected — check the OEM spec.</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Decode <code>10 2A 62 F1 87 31 32 33</code>.</summary><div><p>First Frame, total length 0x02A = 42 bytes. Payload starts with a positive response to ReadDataByIdentifier (0x62) for DID 0xF187, followed by data “123”.</p></div></details>
+  <details><summary>The receiver sends FC with BS = 0 and STmin = 0x14. What does the sender do?</summary><div><p>Send all remaining CFs without waiting for further FCs, with at least 20 ms between them.</p></div></details>
+  <details><summary>Why are functional requests limited to Single Frames?</summary><div><p>Many ECUs would answer the First Frame with their own Flow Control frames simultaneously — flow control can't work one-to-many.</p></div></details>
+  <details><summary>Why does an open diagnostic session keep the network awake?</summary><div><p>Dcm calls <code>ComM_DCM_ActiveDiagnostic()</code>, which ComM treats like a request for full communication on that channel, so the NM keeps requesting the network until the session ends.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>ISO-TP frame types: SF, FF, CF, FC — identified by the high nibble of the first PCI byte.</li>
+    <li>The receiver paces the transfer with BS, STmin and WAIT frames; six N_xx timers supervise it.</li>
+    <li>Addressing format and padding must match the OEM's diagnostic specification exactly.</li>
+    <li>UDS requests travel CanIf → CanTp → PduR → Dcm and influence ComM and COM via BswM.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>08 · PDU Router (PduR) — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR PDU Router: routing paths, multicast, IF and TP gateways, buffers, routing path groups and the TP API sequence.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="08">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 08</span> Phase 2 · Communication Stack</div>
+  <h1>PDU Router (PduR)</h1>
+  <p class="lead">The central switchboard of the ComStack. PduR doesn't understand data — it only forwards PDUs according to static routing tables. Simple in principle, but it is where gateways, multicast and the transport-protocol buffer handshake live.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>5–7 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapter 06</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain what a routing path, source PDU and destination PDU are</li>
+    <li>Distinguish local Tx/Rx, multicast and gateway routing</li>
+    <li>Describe IF gateway buffering and data provision</li>
+    <li>Walk through the TP Rx API handshake with BufReq results</li>
+    <li>Use routing path groups to enable/disable routes</li>
+    <li>Choose between PDU gateway and signal gateway</li>
+  </ul>
+</div>
+
+<h2 id="role">1. What PduR does (and doesn't)</h2>
+<ul>
+  <li><strong>Does:</strong> forward I-PDUs between <em>upper modules</em> (COM, Dcm, LdCom, IpduM, SecOC, J1939Dcm, CDDs) and <em>lower modules</em> (CanIf, CanTp, LinIf, LinTp, FrIf, FrTp, SoAd, DoIP, J1939Tp, CDDs); gateway between lower modules; distribute one PDU to several destinations (multicast); buffer PDUs for gateways.</li>
+  <li><strong>Doesn't:</strong> interpret, pack or change payload; decide timing (except gateway queueing); know anything about signals or buses.</li>
+</ul>
+<p>Every routing relation is a <strong>routing path</strong> (<code>PduRRoutingPath</code>) with exactly one <strong>source PDU</strong> (<code>PduRSrcPdu</code>) and one or more <strong>destination PDUs</strong> (<code>PduRDestPdu</code>). Both refer to global <code>EcucPdu</code> objects, which tie the handle IDs of the neighbouring modules together.</p>
+
+<figure class="figure" id="fig-8-1">
+<svg class="dg" viewBox="0 0 760 320" role="img" aria-label="PduR routing cases: local transmission, local reception, multicast and gateway">
+  <rect class="svc" x="80" y="20" width="160" height="40" rx="6"/><text class="c b" x="160" y="45">COM</text>
+  <rect class="svc" x="320" y="20" width="120" height="40" rx="6"/><text class="c b" x="380" y="45">Dcm</text>
+  <rect class="cdd" x="520" y="20" width="120" height="40" rx="6"/><text class="c b" x="580" y="45">CDD</text>
+  <rect class="hl" x="40" y="118" width="680" height="56" rx="8"/><text class="c h" x="400" y="142">PduR</text><text class="c xs" x="400" y="158">routing tables (static) · gateway buffers</text>
+  <rect class="ecua" x="40" y="238" width="140" height="40" rx="6"/><text class="c b" x="110" y="263">CanIf</text>
+  <rect class="svc" x="220" y="238" width="110" height="40" rx="6"/><text class="c b" x="275" y="263">CanTp</text>
+  <rect class="ecua" x="370" y="238" width="110" height="40" rx="6"/><text class="c b" x="425" y="263">LinIf</text>
+  <rect class="ecua" x="510" y="238" width="100" height="40" rx="6"/><text class="c b" x="560" y="263">FrIf</text>
+  <rect class="svc" x="640" y="238" width="100" height="40" rx="6"/><text class="c b" x="690" y="263">DoIP/SoAd</text>
+  <!-- 1 local tx -->
+  <path class="lnA" d="M150,60 V116" marker-end="url(#arwA)"/><path class="lnA" d="M150,174 V236" marker-end="url(#arwA)"/>
+  <circle class="hl" cx="150" cy="88" r="10"/><text class="c xs b" x="150" y="92">1</text>
+  <!-- 2 local rx -->
+  <path class="lnB" d="M100,236 V176" marker-end="url(#arw)"/><path class="lnB" d="M100,116 V62" marker-end="url(#arw)"/>
+  <circle class="app" cx="100" cy="206" r="10"/><text class="c xs b" x="100" y="210">2</text>
+  <!-- 3 multicast -->
+  <path class="lnR" d="M210,60 V116" marker-end="url(#arwR)"/><path class="lnR" d="M230,174 L420,236" marker-end="url(#arwR)"/><path class="lnR" d="M230,174 L555,236" marker-end="url(#arwR)"/>
+  <circle class="mcal" cx="210" cy="88" r="10"/><text class="c xs b" x="210" y="92">3</text>
+  <!-- 4 TP gateway -->
+  <path class="lnP" d="M700,236 V176" marker-end="url(#arwP)"/><path class="lnP dash" d="M700,168 H290"/><path class="lnP" d="M290,174 V236" marker-end="url(#arwP)"/>
+  <circle class="nm" cx="700" cy="206" r="10"/><text class="c xs b" x="700" y="210">4</text>
+  <text class="xs" x="40" y="302">① local transmission  ② local reception  ③ multicast (1 source → n destinations)  ④ gateway (lower → lower), here a DoIP→CanTp diagnostic TP gateway</text>
+</svg>
+<figcaption><b>Figure 8.1 — The four routing cases.</b> A gateway path can additionally deliver the PDU to a local upper module (“gateway + local reception”), e.g. a gateway ECU that forwards a frame and also uses its signals itself.</figcaption>
+</figure>
+
+<h2 id="api">2. PduR APIs by naming pattern</h2>
+<p>PduR's API names are generated from the neighbour's name. If you know the pattern, you know the API:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Direction</th><th>Pattern</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Upper → PduR (Tx request)</td><td><code>PduR_&lt;Up&gt;Transmit</code></td><td><code>PduR_ComTransmit</code>, <code>PduR_DcmTransmit</code></td></tr>
+<tr><td>Lower → PduR (IF Rx)</td><td><code>PduR_&lt;Lo&gt;RxIndication</code></td><td><code>PduR_CanIfRxIndication</code></td></tr>
+<tr><td>Lower → PduR (IF Tx confirm)</td><td><code>PduR_&lt;Lo&gt;TxConfirmation</code></td><td><code>PduR_CanIfTxConfirmation</code></td></tr>
+<tr><td>Lower → PduR (data at Tx time)</td><td><code>PduR_&lt;Lo&gt;TriggerTransmit</code></td><td><code>PduR_FrIfTriggerTransmit</code>, <code>PduR_LinIfTriggerTransmit</code></td></tr>
+<tr><td>Lower TP → PduR (Rx)</td><td><code>PduR_&lt;Lo&gt;StartOfReception</code>, <code>…CopyRxData</code>, <code>…RxIndication</code></td><td><code>PduR_CanTpStartOfReception</code>, <code>PduR_CanTpCopyRxData</code>, <code>PduR_CanTpRxIndication</code></td></tr>
+<tr><td>Lower TP → PduR (Tx)</td><td><code>PduR_&lt;Lo&gt;CopyTxData</code>, <code>…TxConfirmation</code></td><td><code>PduR_CanTpCopyTxData</code>, <code>PduR_CanTpTxConfirmation</code></td></tr>
+<tr><td>Control</td><td><code>PduR_EnableRouting</code> / <code>PduR_DisableRouting</code></td><td>Called by BswM for routing path groups</td></tr>
+</tbody></table></div>
+
+<div class="callout tip"><div class="callout-title">Zero-cost operation</div>
+<p>If a PDU has exactly one source and one destination and no gateway, the generator can replace the PduR function with a macro that calls the destination directly (e.g. <code>#define PduR_ComTransmit CanIf_Transmit</code> for a single-bus ECU). Don't be surprised if your debugger never stops in PduR!</p></div>
+
+<h2 id="tp">3. The transport protocol handshake</h2>
+<p>For TP routing, data is not passed in one piece. The lower TP module asks for buffer space and copies data in chunks. Here is a diagnostic request arriving via CanTp and routed to Dcm:</p>
+
+<figure class="figure" id="fig-8-2">
+<svg class="dg" viewBox="0 0 780 430" role="img" aria-label="TP reception handshake between CanTp, PduR and Dcm">
+  <rect class="hw" x="20" y="14" width="120" height="34" rx="6"/><text class="c b" x="80" y="36">Tester (bus)</text>
+  <rect class="svc" x="220" y="14" width="120" height="34" rx="6"/><text class="c b" x="280" y="36">CanTp</text>
+  <rect class="hl" x="420" y="14" width="120" height="34" rx="6"/><text class="c b" x="480" y="36">PduR</text>
+  <rect class="svc" x="620" y="14" width="120" height="34" rx="6"/><text class="c b" x="680" y="36">Dcm</text>
+  <g class="life"><line x1="80" y1="48" x2="80" y2="420"/><line x1="280" y1="48" x2="280" y2="420"/><line x1="480" y1="48" x2="480" y2="420"/><line x1="680" y1="48" x2="680" y2="420"/></g>
+  <g class="ln">
+    <path d="M80,78 H278" marker-end="url(#arw)"/>
+    <path d="M280,106 H478" marker-end="url(#arw)"/><path d="M480,124 H678" marker-end="url(#arw)"/>
+    <path d="M280,176 H478" marker-end="url(#arw)"/><path d="M480,194 H678" marker-end="url(#arw)"/>
+    <path d="M280,236 H82" marker-end="url(#arw)"/>
+    <path d="M80,266 H278" marker-end="url(#arw)"/>
+    <path d="M280,290 H478" marker-end="url(#arw)"/><path d="M480,308 H678" marker-end="url(#arw)"/>
+    <path d="M80,336 H278" marker-end="url(#arw)"/>
+    <path d="M280,362 H478" marker-end="url(#arw)"/><path d="M480,380 H678" marker-end="url(#arw)"/>
+  </g>
+  <g class="m">
+    <text x="88" y="72">First Frame (len 20)</text>
+    <text x="288" y="100">StartOfReception(20)</text><text x="488" y="118">Dcm_StartOfReception</text>
+    <text x="288" y="170">CopyRxData(6 B)</text><text x="488" y="188">Dcm_CopyRxData</text>
+    <text x="88" y="230">Flow Control (CTS)</text>
+    <text x="88" y="260">Consecutive Frame 1</text>
+    <text x="288" y="284">CopyRxData(7 B)</text><text x="488" y="302">Dcm_CopyRxData</text>
+    <text x="88" y="330">Consecutive Frame 2</text>
+    <text x="288" y="356">CopyRxData(7 B)</text><text x="488" y="374">Dcm_CopyRxData</text>
+  </g>
+  <g class="lnA dash"><path d="M678,142 H482" marker-end="url(#arwA)"/><path d="M478,154 H282" marker-end="url(#arwA)"/><path d="M678,210 H482" marker-end="url(#arwA)"/></g>
+  <g class="xs"><text x="488" y="138">BUFREQ_OK, bufferSize = 4095</text><text x="288" y="150">BUFREQ_OK</text><text x="488" y="206">BUFREQ_OK, remaining buffer</text></g>
+  <path class="lnA" d="M280,402 H478" marker-end="url(#arwA)"/><path class="lnA" d="M480,416 H678" marker-end="url(#arwA)"/>
+  <g class="m"><text x="288" y="398">PduR_CanTpRxIndication(E_OK)</text></g><text class="m" x="560" y="412">Dcm_TpRxIndication</text>
+</svg>
+<figcaption><b>Figure 8.2 — TP reception handshake.</b> CanTp announces the total length (<code>StartOfReception</code>), copies each segment (<code>CopyRxData</code>), and finally reports success or failure (<code>RxIndication</code>). If the receiver answers <code>BUFREQ_E_OVFL</code> (message too long) or <code>BUFREQ_E_NOT_OK</code>, CanTp aborts and sends an overflow Flow Control.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th><code>BufReq_ReturnType</code></th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>BUFREQ_OK</code></td><td>Buffer available, data copied</td></tr>
+<tr><td><code>BUFREQ_E_NOT_OK</code></td><td>General failure — abort the transfer</td></tr>
+<tr><td><code>BUFREQ_E_BUSY</code></td><td>Temporarily not enough buffer — try again later (CanTp may send FC.WAIT)</td></tr>
+<tr><td><code>BUFREQ_E_OVFL</code></td><td>Total length can never fit — reject (CanTp sends FC.OVFLW)</td></tr>
+</tbody></table></div>
+
+<h2 id="gateway">4. Gateways</h2>
+<p>A <strong>gateway ECU</strong> connects networks (e.g. powertrain CAN, body CAN, diagnostic Ethernet). PduR can forward PDUs from one lower module to another without any upper layer involvement:</p>
+<h3 id="if-gw">IF gateway</h3>
+<ul>
+  <li>The PDU received from CanIf (CAN1) is transmitted again via CanIf (CAN2) or LinIf/FrIf.</li>
+  <li><strong>Data provision</strong> per destination: <code>PDUR_DIRECT</code> (data passed with the transmit call) or <code>PDUR_TRIGGERTRANSMIT</code> (destination fetches data later via <code>TriggerTransmit</code> — typical for LIN/FlexRay).</li>
+  <li><strong>Buffers/FIFOs</strong> (<code>PduRTxBuffer</code>, depth n) hold PDUs if the destination is busy. Depth 1 = last-is-best.</li>
+</ul>
+<h3 id="tp-gw">TP gateway (on-the-fly)</h3>
+<p>For large TP messages (e.g. diagnostics from DoIP to CanTp), PduR can start transmitting on the destination before the whole message has been received — once a configured amount of data (<code>PduRTpThreshold</code>) is buffered. This saves RAM and latency, but requires the destination to be at least as fast as the source.</p>
+
+<h3 id="pdu-vs-signal-gw">PDU gateway vs signal gateway</h3>
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>PDU gateway (PduR)</th><th>Signal gateway (COM)</th></tr></thead>
+<tbody>
+<tr><td>Granularity</td><td>Whole PDU unchanged</td><td>Individual signals / signal groups</td></tr>
+<tr><td>Layout change possible?</td><td>No (same layout and length)</td><td>Yes — signals re-packed into different PDUs</td></tr>
+<tr><td>Timing</td><td>Follows source (event-based)</td><td>Destination PDU has its own transmission mode</td></tr>
+<tr><td>Cost</td><td>Very low CPU</td><td>Higher (unpack + pack, <code>Com_MainFunctionRouteSignals</code>)</td></tr>
+<tr><td>Typical use</td><td>Same frame on two buses, diagnostics</td><td>Combine signals from several buses into one frame</td></tr>
+</tbody></table></div>
+
+<h2 id="groups">5. Routing path groups</h2>
+<p>Routing paths can be collected into <strong>routing path groups</strong> (<code>PduRRoutingPathGroup</code>) and switched at runtime with <code>PduR_EnableRouting(groupId)</code> / <code>PduR_DisableRouting(groupId, initialize)</code>. BswM typically does this based on network states: e.g. stop gatewaying to the body CAN while it is asleep, or block routes during a flashing session.</p>
+
+<h2 id="config">6. Configuration essentials</h2>
+<pre class="tree"><code><span class="dir">PduR</span>
+├── <span class="dir">PduRBswModules</span>            <span class="cm">// one per neighbour: Com, Dcm, CanIf, CanTp… (IF/TP, upper/lower, which APIs)</span>
+├── <span class="dir">PduRGeneral</span>               <span class="cm">// dev error detect, zero-cost operation, version info</span>
+└── <span class="dir">PduRRoutingTables</span>
+    └── <span class="dir">PduRRoutingTable</span>
+        └── <span class="dir">PduRRoutingPath</span>  "ESP_Status_Tx"
+            ├── PduRSrcPdu   → EcucPdu ESP_Status (from COM, handle 5)
+            └── PduRDestPdu  → EcucPdu ESP_Status_CAN1 (to CanIf), DataProvision = DIRECT
+                             <span class="cm">// TxBufferRef, TransmissionConfirmation = true …</span></code></pre>
+
+<div class="callout pro"><div class="callout-title">In real projects</div>
+<p>On non-gateway ECUs, PduR configuration is almost 100% derived automatically from the ECU extract. You mostly touch it when integrating a CDD, adding a diagnostic path, or debugging “why does COM never get the TxConfirmation?” (answer: <code>PduRTransmissionConfirmation</code> disabled on the destination, or the confirmation routed to the wrong module).</p></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>A PDU must be sent on CAN1 and FlexRay simultaneously from COM. How is this configured?</summary><div><p>One routing path with one source PDU (from COM) and two destination PDUs (CanIf and FrIf) — multicast. COM gets a TxConfirmation according to the configured confirmation strategy.</p></div></details>
+  <details><summary>What does <code>BUFREQ_E_OVFL</code> in StartOfReception lead to on the bus?</summary><div><p>CanTp rejects the reception and sends a Flow Control frame with flow status Overflow (FS = 2) to the sender.</p></div></details>
+  <details><summary>When would you use a signal gateway instead of a PDU gateway?</summary><div><p>When the destination frame has a different layout, cycle time or contains signals from several source frames.</p></div></details>
+  <details><summary>Why might your breakpoint in <code>PduR_ComTransmit</code> never be hit?</summary><div><p>Zero-cost operation may have mapped it to a macro that calls <code>CanIf_Transmit</code> directly, or COM never requested transmission (I-PDU group stopped, transmission mode NONE…).</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>PduR forwards PDUs by handle ID using static routing paths (1 source → n destinations).</li>
+    <li>Cases: local Tx, local Rx, multicast, gateway (+ local reception).</li>
+    <li>TP paths use the StartOfReception / CopyRxData / RxIndication handshake with BufReq results.</li>
+    <li>Routing path groups let BswM enable/disable routes at runtime.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

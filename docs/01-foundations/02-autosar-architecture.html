@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 · AUTOSAR &amp; Layered Architecture — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="What AUTOSAR is, Classic vs Adaptive, releases and the layered software architecture.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="02">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 02</span> Phase 1 · Foundations</div>
+  <h1>AUTOSAR &amp; the Layered Architecture</h1>
+  <p class="lead">What AUTOSAR is, why the whole industry uses it, how the Classic Platform slices ECU software into layers — and where the communication stack and network management live in that picture.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot"></span><b>Beginner</b></span>
+    <span class="meta">⏱ <b>5–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapter 01</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain what AUTOSAR standardizes and why</li>
+    <li>Compare the Classic and Adaptive Platforms</li>
+    <li>Draw the layered architecture from memory</li>
+    <li>Place every ComStack/NM module in the right layer</li>
+    <li>Recognize AUTOSAR naming conventions and file structure</li>
+    <li>Explain pre-compile, link-time and post-build configuration</li>
+  </ul>
+</div>
+
+<h2 id="what">1. What is AUTOSAR?</h2>
+<p><strong>AUTOSAR</strong> (<em>AUTomotive Open System ARchitecture</em>) is a worldwide development partnership of car makers (OEMs), suppliers (Tier-1s), tool vendors and semiconductor companies, founded in 2003. It publishes <strong>specifications</strong> — not software. Vendors such as Vector, Elektrobit, ETAS and others implement those specifications and sell the resulting software stacks.</p>
+<p>The motto is <em>“Cooperate on standards, compete on implementation.”</em> Everyone agrees on <em>what</em> a module like COM must do and which C functions it offers; each vendor competes on <em>how well</em> it is implemented (speed, footprint, tooling, quality).</p>
+
+<div class="card-grid">
+  <div class="card"><h4>♻️ Reuse</h4><p>An application component written once can be moved to another ECU or project without rewriting it.</p></div>
+  <div class="card"><h4>🔌 Exchangeability</h4><p>An OEM can swap a supplier, or a supplier can swap the microcontroller, with limited impact on the rest of the software.</p></div>
+  <div class="card"><h4>🧱 Standard infrastructure</h4><p>Communication, diagnostics, memory, OS and mode management are standardized “Basic Software” — nobody re-invents a CAN stack.</p></div>
+  <div class="card"><h4>📐 Standard methodology</h4><p>A common exchange format (ARXML) and workflow for describing systems, networks and ECUs between OEM and suppliers.</p></div>
+</div>
+
+<h2 id="platforms">2. Classic vs Adaptive Platform</h2>
+<p>AUTOSAR has two software platforms. This roadmap focuses on the <strong>Classic Platform (CP)</strong>, where the ComStack and NM modules described here live. The Adaptive Platform is mentioned for orientation.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Aspect</th><th>Classic Platform (CP)</th><th>Adaptive Platform (AP)</th></tr></thead>
+<tbody>
+<tr><td>Target hardware</td><td>Microcontrollers (e.g. Infineon AURIX, NXP S32K, Renesas RH850)</td><td>Microprocessors (multi-core SoCs, Linux/QNX class)</td></tr>
+<tr><td>Language</td><td>C</td><td>C++14/17</td></tr>
+<tr><td>Configuration</td><td>Static — everything is known at build time</td><td>Dynamic — services discovered at runtime</td></tr>
+<tr><td>Communication</td><td>Signal-based (COM) over CAN, LIN, FlexRay, Ethernet</td><td>Service-oriented (ara::com, SOME/IP, DDS) over Ethernet</td></tr>
+<tr><td>OS</td><td>AUTOSAR OS (OSEK-based), static tasks</td><td>POSIX OS (PSE51), processes</td></tr>
+<tr><td>Typical ECUs</td><td>Engine, brakes, body, doors, battery management</td><td>ADAS computers, infotainment, central/zonal computers</td></tr>
+<tr><td>Real-time</td><td>Hard real-time, deterministic</td><td>Soft real-time, high performance</td></tr>
+</tbody></table></div>
+
+<h3 id="releases">Releases you will meet</h3>
+<p>Older releases are numbered <strong>4.0.3, 4.2.2, 4.3.1, 4.4.0</strong>; since 2019 releases are named by year and month: <strong>R19-11, R20-11, R21-11, R22-11, R23-11, R24-11…</strong>. Many production ECUs still run on 4.2.2–4.4.0 stacks, because changing a release mid-project is expensive. API names and some behaviour differ between releases — always check which release your stack implements.</p>
+<div class="callout tip"><div class="callout-title">Spec document names</div>
+<p>Each module has a <em>Software Specification</em> (SWS), e.g. <code>AUTOSAR_SWS_COM.pdf</code>, <code>AUTOSAR_SWS_CANNetworkManagement.pdf</code>. From R22-11 onward the Classic documents carry a <code>CP_</code> prefix (e.g. <code>AUTOSAR_CP_SWS_COM.pdf</code>). They are free to download from autosar.org. See <a href="../appendix/resources.html">Appendix B</a> for the full reading list.</p></div>
+
+<h2 id="layers">3. The layered architecture</h2>
+<p>The Classic Platform separates ECU software into three big parts: the <strong>Application Layer</strong> (your functions), the <strong>Runtime Environment (RTE)</strong> (the glue) and the <strong>Basic Software (BSW)</strong> (the infrastructure). BSW itself is split into horizontal layers. Each layer may only use the layer directly below it (with a few defined exceptions).</p>
+
+<figure class="figure" id="fig-2-1">
+<svg class="dg" viewBox="0 0 800 430" role="img" aria-label="AUTOSAR Classic layered software architecture">
+  <rect class="app" x="20" y="16" width="760" height="70" rx="10"/>
+  <text class="b" x="36" y="38">Application Layer</text>
+  <rect class="n" x="230" y="28" width="130" height="46" rx="8"/><text class="c" x="295" y="48">SWC</text><text class="c xs" x="295" y="63">Door logic</text>
+  <rect class="n" x="380" y="28" width="130" height="46" rx="8"/><text class="c" x="445" y="48">SWC</text><text class="c xs" x="445" y="63">Window lift</text>
+  <rect class="n" x="530" y="28" width="130" height="46" rx="8"/><text class="c" x="595" y="48">Sensor/Actuator SWC</text><text class="c xs" x="595" y="63">Motor control</text>
+  <text class="s" x="36" y="58">application software</text><text class="s" x="36" y="73">components (SWCs)</text>
+
+  <rect class="rte" x="20" y="96" width="760" height="40" rx="8"/>
+  <text class="c b" x="400" y="115">Runtime Environment (RTE)</text><text class="c xs" x="400" y="129">generated glue code: ports, scheduling of runnables, data consistency</text>
+
+  <rect class="svc" x="20" y="146" width="610" height="66" rx="8"/>
+  <text class="b" x="36" y="170">Services Layer</text>
+  <text class="s" x="36" y="188">OS · EcuM · BswM · SchM · Det · Dem · Dcm · NvM · WdgM</text>
+  <text class="s" x="36" y="204"><tspan class="b" style="fill:var(--d-hl-s)">Com · PduR · ComM · Nm · CanNm · CanSM · CanTp · IpduM · SecOC</tspan></text>
+
+  <rect class="ecua" x="20" y="220" width="610" height="66" rx="8"/>
+  <text class="b" x="36" y="244">ECU Abstraction Layer</text>
+  <text class="s" x="36" y="262">IoHwAb · MemIf · Fee · Ea · WdgIf · CryIf</text>
+  <text class="s" x="36" y="278"><tspan class="b" style="fill:var(--d-hl-s)">CanIf · CanTrcv · LinIf · FrIf · EthIf</tspan></text>
+
+  <rect class="mcal" x="20" y="294" width="610" height="66" rx="8"/>
+  <text class="b" x="36" y="318">Microcontroller Abstraction Layer (MCAL)</text>
+  <text class="s" x="36" y="336">Mcu · Port · Dio · Adc · Pwm · Icu · Gpt · Wdg · Spi · Fls</text>
+  <text class="s" x="36" y="352"><tspan class="b" style="fill:var(--d-hl-s)">Can · Lin · Fr · Eth</tspan></text>
+
+  <rect class="cdd" x="640" y="146" width="140" height="214" rx="8"/>
+  <text class="c b" x="710" y="236">Complex</text><text class="c b" x="710" y="253">Device Drivers</text><text class="c s" x="710" y="273">(CDD)</text>
+  <text class="c xs" x="710" y="300">spans from RTE</text><text class="c xs" x="710" y="313">down to hardware</text>
+
+  <rect class="hw" x="20" y="370" width="760" height="42" rx="8"/>
+  <text class="c b" x="400" y="390">Microcontroller (hardware)</text><text class="c xs" x="400" y="405">CPU · CAN/LIN/Ethernet controllers · timers · ADC · flash</text>
+</svg>
+<figcaption><b>Figure 2.1 — AUTOSAR Classic layered architecture.</b> Highlighted names are the communication and network-management modules this roadmap covers. Higher layers are hardware-independent; lower layers hide hardware details from the layers above.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Layer</th><th>Purpose</th><th>Hardware dependency</th><th>ComStack examples</th></tr></thead>
+<tbody>
+<tr><td><b>Application</b></td><td>Vehicle functions (what the ECU is for)</td><td>None</td><td>SWC reading <code>VehicleSpeed</code></td></tr>
+<tr><td><b>RTE</b></td><td>Connects SWCs with each other and with BSW; schedules runnables</td><td>None (generated per ECU)</td><td><code>Rte_Write_PpSpeed_Speed()</code></td></tr>
+<tr><td><b>Services</b></td><td>Infrastructure functions: OS, communication, memory, diagnostics, modes</td><td>Microcontroller &amp; ECU independent</td><td>Com, PduR, ComM, CanNm, CanSM, CanTp</td></tr>
+<tr><td><b>ECU Abstraction</b></td><td>Hides the ECU board layout (which chip, which pin, which transceiver)</td><td>Microcontroller independent, ECU dependent</td><td>CanIf, CanTrcv driver</td></tr>
+<tr><td><b>MCAL</b></td><td>Drivers for on-chip peripherals; direct register access</td><td>Microcontroller dependent</td><td>Can driver</td></tr>
+<tr><td><b>CDD</b></td><td>Anything non-standard or extremely timing-critical; may access hardware directly</td><td>Any</td><td>A proprietary bus protocol, a special sensor interface</td></tr>
+</tbody></table></div>
+
+<div class="callout analogy"><div class="callout-title">Analogy — a hotel</div>
+<p>Guests (SWCs) ask the reception (RTE) for things. Reception forwards requests to departments (Services: housekeeping, kitchen, mail room). Departments use building facilities (ECU Abstraction: “the laundry room on floor 2”), which rely on actual machines (MCAL: the specific washing machine model). If the hotel buys new washing machines, only the bottom layer changes — guests don't notice. A CDD is a specialist contractor with their own key to the basement.</p></div>
+
+<h2 id="stacks">4. Functional stacks inside the BSW</h2>
+<p>Looking vertically, the BSW is organized into <strong>functional groups</strong> (“stacks”). Each stack spans all three BSW layers. The communication stack is the largest one.</p>
+
+<figure class="figure" id="fig-2-2">
+<svg class="dg" viewBox="0 0 800 370" role="img" aria-label="BSW functional stacks matrix">
+  <text class="c s b" x="178" y="40">System</text><text class="c s b" x="314" y="40">Memory</text><text class="c s b" x="450" y="40">Crypto</text><text class="c s b" x="586" y="40" style="fill:var(--d-hl-s)">Communication</text><text class="c s b" x="722" y="40">I/O</text>
+  <text class="s b" x="10" y="98">Services</text><text class="s b" x="10" y="188">ECU</text><text class="s b" x="10" y="202">Abstraction</text><text class="s b" x="10" y="278">MCAL</text>
+  <!-- Services row y=56 h=88 -->
+  <rect class="svc" x="112" y="56" width="132" height="88" rx="6"/><rect class="svc" x="248" y="56" width="132" height="88" rx="6"/><rect class="svc" x="384" y="56" width="132" height="88" rx="6"/><rect class="svc" x="520" y="56" width="132" height="88" rx="6"/><rect class="svc" x="656" y="56" width="132" height="88" rx="6" opacity=".45"/>
+  <g class="c s"><text x="178" y="84">OS · EcuM · BswM</text><text x="178" y="100">SchM · Det · Dem</text><text x="178" y="116">WdgM · StbM</text><text x="178" y="132">FiM · Tm</text></g>
+  <g class="c s"><text x="314" y="92">NvM</text><text x="314" y="108">(non-volatile</text><text x="314" y="124">memory manager)</text></g>
+  <g class="c s"><text x="450" y="92">Csm</text><text x="450" y="108">KeyM</text></g>
+  <g class="c s"><text x="586" y="78">Com · LdCom · PduR</text><text x="586" y="94">IpduM · SecOC · Dcm</text><text x="586" y="110">ComM · Nm · CanNm</text><text x="586" y="126">CanSM · CanTp · SoAd</text></g>
+  <g class="c s"><text x="722" y="104">—</text></g>
+  <!-- ECU Abstraction y=150 h=80 -->
+  <rect class="ecua" x="112" y="150" width="132" height="80" rx="6"/><rect class="ecua" x="248" y="150" width="132" height="80" rx="6"/><rect class="ecua" x="384" y="150" width="132" height="80" rx="6"/><rect class="ecua" x="520" y="150" width="132" height="80" rx="6"/><rect class="ecua" x="656" y="150" width="132" height="80" rx="6"/>
+  <g class="c s"><text x="178" y="186">WdgIf</text><text x="178" y="202">Onboard dev. abstr.</text></g>
+  <g class="c s"><text x="314" y="186">MemIf</text><text x="314" y="202">Fee · Ea</text></g>
+  <g class="c s"><text x="450" y="194">CryIf</text></g>
+  <g class="c s"><text x="586" y="178">CanIf · LinIf · FrIf</text><text x="586" y="194">EthIf · CanTrcv</text><text x="586" y="210">LinTrcv · EthTrcv</text></g>
+  <g class="c s"><text x="722" y="186">IoHwAb</text><text x="722" y="202">(I/O HW abstraction)</text></g>
+  <!-- MCAL y=236 h=80 -->
+  <rect class="mcal" x="112" y="236" width="132" height="80" rx="6"/><rect class="mcal" x="248" y="236" width="132" height="80" rx="6"/><rect class="mcal" x="384" y="236" width="132" height="80" rx="6"/><rect class="mcal" x="520" y="236" width="132" height="80" rx="6"/><rect class="mcal" x="656" y="236" width="132" height="80" rx="6"/>
+  <g class="c s"><text x="178" y="272">Mcu · Gpt · Wdg</text><text x="178" y="288">CorTst</text></g>
+  <g class="c s"><text x="314" y="272">Fls · Eep</text><text x="314" y="288">RamTst</text></g>
+  <g class="c s"><text x="450" y="280">Crypto driver</text></g>
+  <g class="c s"><text x="586" y="264">Can · Lin · Fr</text><text x="586" y="280">Eth · Spi</text><text x="586" y="296">(Spi for trcv)</text></g>
+  <g class="c s"><text x="722" y="264">Dio · Port · Adc</text><text x="722" y="280">Pwm · Icu · Ocu</text></g>
+  <rect class="frame" x="516" y="50" width="140" height="272" rx="8" style="stroke:var(--d-hl-s);stroke-width:2.5"/>
+  <rect class="hw" x="112" y="328" width="676" height="30" rx="6"/><text class="c s b" x="450" y="348">Microcontroller</text>
+</svg>
+<figcaption><b>Figure 2.2 — BSW functional stacks.</b> The highlighted column is the communication stack plus network/mode management — the subject of Phases 2 and 3. Note that <code>Dcm</code> (diagnostics) is part of the communication services too.</figcaption>
+</figure>
+
+<h2 id="principles">5. Design principles you will see everywhere</h2>
+<h3 id="naming">Naming conventions</h3>
+<p>Every BSW module has a short <strong>module abbreviation</strong> (<em>Ma</em>) and all its public symbols start with it:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Pattern</th><th>Example</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>&lt;Ma&gt;_Init()</code></td><td><code>Com_Init(&amp;Com_Config)</code></td><td>Initialize module (called by EcuM/BswM at startup)</td></tr>
+<tr><td><code>&lt;Ma&gt;_MainFunction[_X]()</code></td><td><code>CanNm_MainFunction()</code>, <code>Com_MainFunctionTx()</code></td><td>Cyclic processing, called from an OS task (via SchM)</td></tr>
+<tr><td><code>&lt;Ma&gt;_&lt;Service&gt;()</code></td><td><code>Com_SendSignal()</code>, <code>ComM_RequestComMode()</code></td><td>API service</td></tr>
+<tr><td><code>&lt;Up&gt;_RxIndication()</code></td><td><code>PduR_CanIfRxIndication()</code></td><td>Callback: “a PDU was received for you”</td></tr>
+<tr><td><code>&lt;Up&gt;_TxConfirmation()</code></td><td><code>Com_TxConfirmation()</code></td><td>Callback: “your PDU was sent”</td></tr>
+<tr><td><code>&lt;Ma&gt;_GetVersionInfo()</code></td><td><code>CanIf_GetVersionInfo()</code></td><td>Returns vendor/module/version IDs</td></tr>
+</tbody></table></div>
+
+<h3 id="files">Typical file structure of one module</h3>
+<pre class="tree"><code><span class="dir">Com/</span>
+├── Com.h              <span class="cm">// public API (included by users of the module)</span>
+├── Com_Cbk.h          <span class="cm">// callback prototypes called by lower layers (PduR)</span>
+├── Com.c              <span class="cm">// static implementation code from the vendor</span>
+├── Com_Cfg.h          <span class="cm">// GENERATED: pre-compile configuration (#defines)</span>
+├── Com_Lcfg.c         <span class="cm">// GENERATED: link-time configuration (const tables)</span>
+├── Com_PBcfg.c        <span class="cm">// GENERATED: post-build configuration (can be re-flashed separately)</span>
+├── Com_MemMap.h       <span class="cm">// maps code/data to memory sections</span>
+└── SchM_Com.h         <span class="cm">// GENERATED by RTE/SchM: exclusive areas, main function scheduling</span></code></pre>
+
+<h3 id="config-classes">Configuration classes</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Class</th><th>When fixed</th><th>Implemented as</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>Pre-compile</b></td><td>Before compiling the module</td><td><code>#define</code> in <code>*_Cfg.h</code></td><td>Enable development error detection; number of CAN controllers</td></tr>
+<tr><td><b>Link-time</b></td><td>When linking</td><td><code>const</code> data in <code>*_Lcfg.c</code></td><td>Signal tables delivered as object code</td></tr>
+<tr><td><b>Post-build</b></td><td>After building, e.g. at flashing time or at startup</td><td>Separate data set passed to <code>&lt;Ma&gt;_Init(ConfigPtr)</code></td><td>One ECU binary supporting several vehicle variants (selectable), or re-flashable routing tables (loadable)</td></tr>
+</tbody></table></div>
+
+<h3 id="errors">Error handling: DET and DEM</h3>
+<ul>
+  <li><strong>Development errors</strong> (wrong parameter, API called before init) are reported to the <strong>Default Error Tracer</strong>: <code>Det_ReportError(ModuleId, InstanceId, ApiId, ErrorId)</code>. Enabled during development, usually disabled in production builds.</li>
+  <li><strong>Production/extended errors</strong> (e.g. CAN bus-off, timeout of a frame) are reported to the <strong>Diagnostic Event Manager</strong>: <code>Dem_SetEventStatus(EventId, DEM_EVENT_STATUS_FAILED)</code>, which can store a Diagnostic Trouble Code (DTC).</li>
+  <li>Almost every API returns <code>Std_ReturnType</code>: <code>E_OK</code> (0) or <code>E_NOT_OK</code> (1), sometimes module-specific values.</li>
+</ul>
+
+<h3 id="interfaces">Three kinds of interfaces</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Interface type</th><th>Between</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>AUTOSAR Interface</b></td><td>SWC ↔ SWC (through the RTE), project specific</td><td>Port interface <code>If_VehicleSpeed</code></td></tr>
+<tr><td><b>Standardized AUTOSAR Interface</b></td><td>SWC ↔ BSW service (through the RTE), defined by AUTOSAR</td><td>ComM user port: <code>Rte_Call_UR_ComMUser_RequestComMode()</code></td></tr>
+<tr><td><b>Standardized Interface</b></td><td>BSW ↔ BSW, plain C API</td><td><code>PduR_ComTransmit()</code>, <code>CanIf_Transmit()</code></td></tr>
+</tbody></table></div>
+
+<h2 id="roles">6. Who delivers what in a real project</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Party</th><th>Delivers</th><th>ComStack/NM relevance</th></tr></thead>
+<tbody>
+<tr><td><b>OEM</b> (car maker)</td><td>Network design: System Description / ECU Extract (ARXML), DBC/LDF, NM concept, requirements</td><td>Defines frames, signals, cycle times, NM timings, wake-up concept, partial networks</td></tr>
+<tr><td><b>Tier-1</b> (ECU supplier)</td><td>The ECU: hardware, application SWCs, integration, configuration of BSW</td><td>Configures and integrates the stack, writes CDDs, tests against OEM spec</td></tr>
+<tr><td><b>BSW vendor</b></td><td>Implemented BSW modules + configuration/generation tool</td><td>Com, PduR, CanIf, CanNm… (e.g. Vector MICROSAR, EB tresos AutoCore, ETAS RTA-CAR)</td></tr>
+<tr><td><b>Semiconductor vendor</b></td><td>MCAL drivers for its microcontroller</td><td>Can driver, Spi, Dio, Icu (for wake-up)</td></tr>
+</tbody></table></div>
+
+<div class="callout pro"><div class="callout-title">In real projects</div>
+<p>As a ComStack/NM engineer at a Tier-1 you rarely write module code. Your work is mainly: importing the OEM network database, configuring the modules, writing integration code (callouts, BswM rules, CDDs), and above all <strong>debugging and testing</strong> communication behaviour against the OEM specification — sleep/wake-up, timeouts, bus-off, diagnostics.</p></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Which layer is microcontroller-independent but ECU-dependent, and which ComStack module lives there?</summary><div><p>The ECU Abstraction Layer. CanIf (and the CanTrcv driver) live there: CanIf knows which controllers/transceivers exist on this ECU but not how their registers work.</p></div></details>
+  <details><summary>Does AUTOSAR provide the source code of the COM module?</summary><div><p>No. AUTOSAR publishes specifications. BSW vendors implement them; you get the code (often partly as object code) from your vendor.</p></div></details>
+  <details><summary>What is the difference between DET and DEM reporting?</summary><div><p>DET collects development/programming errors (usually only in development builds). DEM handles runtime faults relevant for diagnostics and may store DTCs in non-volatile memory.</p></div></details>
+  <details><summary>Why would a project use post-build configuration?</summary><div><p>To change configuration data (e.g. routing tables, variant-specific frames) without recompiling the code — one software for multiple vehicle variants, or update of network data by flashing only a configuration area.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>AUTOSAR standardizes interfaces, behaviour and exchange formats; vendors implement them.</li>
+    <li>Classic Platform = C, static configuration, microcontrollers — home of the ComStack and NM covered here.</li>
+    <li>Layers: Application → RTE → Services → ECU Abstraction → MCAL → hardware, with CDDs as a vertical escape hatch.</li>
+    <li>Com, PduR, ComM, Nm, CanNm, CanSM, CanTp are Services; CanIf and CanTrcv are ECU Abstraction; Can is MCAL.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

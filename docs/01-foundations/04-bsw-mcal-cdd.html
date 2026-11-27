@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 · BSW, MCAL &amp; Complex Device Drivers — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Basic Software layers, MCAL, ECU abstraction, Complex Device Drivers (CDD), OS and BSW scheduler explained.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="04">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 04</span> Phase 1 · Foundations</div>
+  <h1>BSW, MCAL &amp; Complex Device Drivers (CDD)</h1>
+  <p class="lead">A closer look at the Basic Software: what each layer hides, how the MCAL touches registers, what a Complex Device Driver is and when you need one, and how the OS and BSW Scheduler make main functions run.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot"></span><b>Beginner</b></span>
+    <span class="meta">⏱ <b>5–7 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 02–03</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain the responsibility of each BSW layer</li>
+    <li>Describe what MCAL drivers do and who supplies them</li>
+    <li>Define a CDD and list valid reasons to create one</li>
+    <li>Show how a CDD can plug into PduR, CanIf or Nm</li>
+    <li>Explain tasks, ISRs, alarms and exclusive areas</li>
+    <li>Distinguish interrupt and polling processing in the CAN driver</li>
+  </ul>
+</div>
+
+<h2 id="bsw">1. Basic Software (BSW) in one page</h2>
+<p><strong>BSW</strong> is everything below the RTE: standardized modules providing infrastructure. You configure BSW; you rarely write it. Here are the modules you will meet in daily ComStack/NM work, grouped by layer:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Module</th><th>Layer</th><th>One-line purpose</th></tr></thead>
+<tbody>
+<tr><td><b>Os</b></td><td>Services</td><td>Real-time OS: tasks, ISRs, alarms, events, resources, schedule tables</td></tr>
+<tr><td><b>EcuM</b></td><td>Services</td><td>ECU State Manager: startup, shutdown, sleep, wake-up source handling</td></tr>
+<tr><td><b>BswM</b></td><td>Services</td><td>BSW Mode Manager: rule-based arbitration of modes and execution of action lists</td></tr>
+<tr><td><b>SchM</b></td><td>Services</td><td>BSW Scheduler (part of the RTE generator): calls main functions, provides exclusive areas</td></tr>
+<tr><td><b>Det / Dem</b></td><td>Services</td><td>Development error tracer / Diagnostic event manager</td></tr>
+<tr><td><b>Dcm</b></td><td>Services</td><td>Diagnostic Communication Manager: UDS (ISO 14229) services</td></tr>
+<tr><td><b>NvM</b></td><td>Services</td><td>Non-volatile memory manager (store data across power cycles)</td></tr>
+<tr><td><b>Com, PduR, ComM, Nm, CanNm, CanSM, CanTp</b></td><td>Services</td><td>The communication and network-management services — Phases 2 &amp; 3</td></tr>
+<tr><td><b>CanIf, CanTrcv</b></td><td>ECU Abstraction</td><td>Uniform access to all CAN controllers and transceivers of the ECU</td></tr>
+<tr><td><b>IoHwAb</b></td><td>ECU Abstraction</td><td>Abstracts ECU inputs/outputs (pins → meaningful signals)</td></tr>
+<tr><td><b>Can, Spi, Dio, Icu, Gpt, Mcu, Port</b></td><td>MCAL</td><td>Microcontroller peripheral drivers</td></tr>
+</tbody></table></div>
+
+<h2 id="mcal">2. MCAL — Microcontroller Abstraction Layer</h2>
+<p>The MCAL is the lowest software layer. Its drivers write and read <strong>peripheral registers</strong> of a specific microcontroller family. Above the MCAL, nobody needs to know register addresses. The MCAL is normally supplied by the <strong>semiconductor vendor</strong> (Infineon, NXP, Renesas, ST, TI…) together with a configuration plugin.</p>
+<div class="card-grid">
+  <div class="card"><h4>Mcu</h4><p>Clocks, PLL, reset reason, low-power modes. Must be set before CAN bit timing can be correct.</p></div>
+  <div class="card"><h4>Port / Dio</h4><p>Pin multiplexing (which pin is CAN_TX) and digital I/O (transceiver STB/EN pins).</p></div>
+  <div class="card"><h4>Can</h4><p>CAN controller driver: bit timing, message buffers (mailboxes), Tx/Rx, bus-off and wake-up detection.</p></div>
+  <div class="card"><h4>Icu</h4><p>Input capture — often used to detect wake-up edges on the RXD pin or an INH/WAKE line.</p></div>
+  <div class="card"><h4>Spi</h4><p>SPI bus — used to control “smart” transceivers and system basis chips (SBC).</p></div>
+  <div class="card"><h4>Gpt</h4><p>General purpose timers — used by EcuM/OS and for some timeouts.</p></div>
+</div>
+
+<h2 id="ecua">3. ECU Abstraction Layer</h2>
+<p>The ECU Abstraction Layer hides the <em>board design</em>: which external chips are populated and how they are connected to the microcontroller. A typical example from the ComStack: the CAN transceiver. On one ECU it may be a simple chip controlled by two GPIO pins; on another, a “smart” transceiver or SBC controlled through SPI. The <strong>CanTrcv driver</strong> (ECU abstraction) hides this — CanIf just calls <code>CanTrcv_SetOpMode()</code>.</p>
+
+<figure class="figure" id="fig-4-1">
+<svg class="dg" viewBox="0 0 760 370" role="img" aria-label="CAN transceiver access through ECU abstraction and MCAL">
+  <rect class="svc" x="60" y="18" width="190" height="40" rx="8"/><text class="c b" x="155" y="43">CanSM</text>
+  <rect class="ecua" x="60" y="82" width="190" height="48" rx="8"/><text class="c b" x="155" y="104">CanIf</text><text class="c xs" x="155" y="120">ECU Abstraction</text>
+  <rect class="ecua" x="300" y="82" width="220" height="48" rx="8"/><text class="c b" x="410" y="104">CanTrcv driver</text><text class="c xs" x="410" y="120">ECU Abstraction (chip specific)</text>
+  <rect class="mcal" x="60" y="156" width="190" height="44" rx="8"/><text class="c b" x="155" y="183">Can driver</text>
+  <rect class="mcal" x="300" y="156" width="100" height="44" rx="8"/><text class="c b" x="350" y="183">Spi</text>
+  <rect class="mcal" x="420" y="156" width="100" height="44" rx="8"/><text class="c b" x="470" y="183">Dio</text>
+  <rect class="hw" x="40" y="226" width="500" height="66" rx="10"/><text class="s b" x="52" y="243">Microcontroller</text>
+  <rect class="n" x="60" y="250" width="190" height="34" rx="6"/><text class="c s" x="155" y="272">CAN controller</text>
+  <rect class="n" x="300" y="250" width="100" height="34" rx="6"/><text class="c s" x="350" y="272">SPI unit</text>
+  <rect class="n" x="420" y="250" width="100" height="34" rx="6"/><text class="c s" x="470" y="272">GPIO</text>
+  <rect class="hw" x="590" y="190" width="120" height="100" rx="10"/><text class="c b" x="650" y="226">CAN</text><text class="c b" x="650" y="243">transceiver</text><text class="c xs" x="650" y="262">external chip</text><text class="c xs" x="650" y="276">(e.g. TJA1145)</text>
+  <g class="ln">
+    <path d="M155,58 V80" marker-end="url(#arw)"/><path d="M155,130 V154" marker-end="url(#arw)"/><path d="M250,106 H298" marker-end="url(#arw)"/>
+    <path d="M350,130 V154" marker-end="url(#arw)"/><path d="M470,130 V154" marker-end="url(#arw)"/>
+    <path d="M155,200 V248" marker-end="url(#arw)"/><path d="M350,200 V248" marker-end="url(#arw)"/><path d="M470,200 V248" marker-end="url(#arw)"/>
+  </g>
+  <path class="lnA" d="M470,284 V302 H620 V292"/><text class="s" x="540" y="298">EN / STB pins</text>
+  <path class="lnA" d="M350,284 V318 H650 V292"/><text class="s" x="560" y="314">SPI: mode, wake flags</text>
+  <path class="lnB" d="M155,284 V338 H690 V292"/><text class="s" x="300" y="334">TXD / RXD</text>
+  <line class="ln2" x1="710" y1="225" x2="752" y2="225"/><line class="ln2" x1="710" y1="250" x2="752" y2="250"/><text class="c xs" x="731" y="216">CAN_H</text><text class="c xs" x="731" y="266">CAN_L</text>
+  <text class="c xs" x="275" y="76">CanIf_SetTrcvMode()</text>
+</svg>
+<figcaption><b>Figure 4.1 — ECU abstraction in practice: CAN controller and transceiver.</b> CanIf talks to the Can driver (MCAL) for frames and to the CanTrcv driver (ECU abstraction) for transceiver modes. The CanTrcv driver uses MCAL drivers (Spi, Dio) to reach the external chip. Replacing the transceiver changes only the CanTrcv driver and its configuration.</figcaption>
+</figure>
+
+<h2 id="cdd">4. Complex Device Drivers (CDD)</h2>
+<p>A <strong>Complex Device Driver</strong> (the spec calls it <em>Complex Driver</em>) is a software module that is <strong>not standardized</strong> by AUTOSAR but is allowed to sit across all BSW layers, from the RTE down to the hardware. It is AUTOSAR's official “escape hatch”.</p>
+
+<h3 id="cdd-why">When do you need a CDD?</h3>
+<ul>
+  <li><strong>Hard timing requirements</strong> that the layered path cannot meet — e.g. injection/ignition control synchronized to the crankshaft, motor commutation.</li>
+  <li><strong>Non-standard hardware</strong> — a sensor with a proprietary protocol, a special ASIC, a custom bus.</li>
+  <li><strong>Functionality AUTOSAR does not specify</strong> — e.g. an OEM-specific transport or NM protocol, a gateway feature, special flashing logic.</li>
+  <li><strong>Legacy code migration</strong> — wrapping existing non-AUTOSAR drivers until they are replaced.</li>
+</ul>
+
+<figure class="figure" id="fig-4-2">
+<svg class="dg" viewBox="0 0 760 370" role="img" aria-label="Position and interfaces of a complex device driver">
+  <rect class="app" x="20" y="16" width="380" height="50" rx="8"/><text class="c b" x="210" y="46">Application SWCs</text>
+  <rect class="app" x="500" y="16" width="240" height="50" rx="8"/><text class="c b" x="620" y="38">SWC using the CDD</text><text class="c xs" x="620" y="54">via normal ports</text>
+  <rect class="rte" x="20" y="78" width="720" height="34" rx="8"/><text class="c b" x="400" y="100">RTE</text>
+  <rect class="svc" x="20" y="142" width="380" height="48" rx="8"/><text class="b" x="36" y="163">Services</text><text class="s" x="36" y="180">PduR · Com · Nm · ComM</text>
+  <rect class="ecua" x="20" y="198" width="380" height="48" rx="8"/><text class="b" x="36" y="219">ECU Abstraction</text><text class="s" x="36" y="236">CanIf · IoHwAb</text>
+  <rect class="mcal" x="20" y="254" width="380" height="48" rx="8"/><text class="b" x="36" y="275">MCAL</text><text class="s" x="36" y="292">Can · Gpt · Icu · Dio · Spi</text>
+  <rect class="cdd" x="500" y="142" width="240" height="160" rx="10"/>
+  <text class="c h" x="620" y="190">Complex Driver</text><text class="c s" x="620" y="210">CDD_SpecialProtocol</text>
+  <text class="c xs" x="620" y="236">own ISRs · strict timing</text><text class="c xs" x="620" y="251">non-standard behaviour</text><text class="c xs" x="620" y="266">BSW-style C API + SWC ports</text>
+  <rect class="hw" x="20" y="326" width="720" height="34" rx="8"/><text class="c b" x="400" y="348">Microcontroller &amp; peripherals</text>
+  <path class="ln" d="M620,114 V140" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="xs" x="628" y="131">RTE ports</text>
+  <path class="lnA" d="M498,166 H402" marker-start="url(#arwA)" marker-end="url(#arwA)"/><text class="c xs" x="450" y="160">PduR / Nm</text>
+  <path class="lnA" d="M498,222 H402" marker-start="url(#arwA)" marker-end="url(#arwA)"/><text class="c xs" x="450" y="216">CanIf upper</text>
+  <path class="ln" d="M498,278 H402" marker-end="url(#arw)"/><text class="c xs" x="450" y="272">uses MCAL</text>
+  <path class="ln" d="M620,304 V324" marker-start="url(#arw)" marker-end="url(#arw)"/><text class="xs" x="628" y="319">direct register access</text>
+</svg>
+<figcaption><b>Figure 4.2 — Where a CDD sits and how it connects.</b> A CDD can offer RTE ports (described as a <em>Complex Driver SWC</em>), act as an upper layer of PduR or CanIf, provide a bus-specific NM to the Nm module, use MCAL drivers, or access hardware directly.</figcaption>
+</figure>
+
+<h3 id="cdd-comstack">CDDs in the communication stack</h3>
+<p>The ComStack modules explicitly support CDDs as communication partners. This is very common in real projects:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Integration point</th><th>How it is configured</th><th>Real-world example</th></tr></thead>
+<tbody>
+<tr><td>CDD as <b>CanIf upper layer</b></td><td><code>CanIfRxPduUserRxIndicationUL = CDD</code> with a configurable callback name</td><td>XCP-like calibration protocol, raw frame logger, OEM-specific wake-up frame handling</td></tr>
+<tr><td>CDD as <b>PduR upper module</b></td><td>PduR routing path with a CDD as source/destination (<code>PduRBswModules</code>)</td><td>Proprietary transport protocol, a security gateway function</td></tr>
+<tr><td>CDD as <b>PduR lower module</b></td><td>CDD provides <code>&lt;Cdd&gt;_Transmit</code> and calls <code>PduR_&lt;Cdd&gt;RxIndication</code></td><td>A custom bus driver (e.g. a UART-based link) feeding normal COM signals</td></tr>
+<tr><td>CDD as <b>bus NM</b></td><td>Nm channel with a generic/CDD bus NM (<code>NmGenericBusNmConfig</code>)</td><td>An OEM network management that is not AUTOSAR CanNm</td></tr>
+<tr><td>CDD as <b>ComM user / BswM source</b></td><td>Calls <code>ComM_RequestComMode()</code> or BswM requests</td><td>Driver keeping the network awake during a flashing sequence</td></tr>
+</tbody></table></div>
+
+<div class="callout warn"><div class="callout-title">Use CDDs sparingly</div>
+<p>A CDD is not tested by the BSW vendor, does not follow a standard and can break layering, timing and safety assumptions. Projects usually need a written justification. If a standard module can do the job by configuration, prefer it.</p></div>
+
+<h3 id="cdd-skeleton">Minimal CDD skeleton (CanIf upper layer)</h3>
+<pre data-lang="c"><code>/* Cdd_RawLogger.c — receives selected CAN frames directly from CanIf */
+#include "Cdd_RawLogger.h"
+#include "CanIf.h"
+
+#define CDD_LOG_SIZE 32u
+static Can_IdType   Cdd_LogId[CDD_LOG_SIZE];
+static uint8        Cdd_LogData[CDD_LOG_SIZE][8];
+static uint8        Cdd_LogIdx;
+
+void Cdd_RawLogger_Init(void) { Cdd_LogIdx = 0u; }
+
+/* Configured in CanIf as the RxIndication of PDU "Rx_Logger" (upper layer = CDD) */
+void Cdd_RawLogger_RxIndication(PduIdType RxPduId, const PduInfoType *PduInfoPtr)
+{
+    uint8 i;
+    (void)RxPduId;
+    SchM_Enter_Cdd_RawLogger_LOG();                 /* exclusive area: called in ISR context */
+    for (i = 0u; (i &lt; PduInfoPtr-&gt;SduLength) &amp;&amp; (i &lt; 8u); i++) {
+        Cdd_LogData[Cdd_LogIdx][i] = PduInfoPtr-&gt;SduDataPtr[i];
+    }
+    Cdd_LogIdx = (uint8)((Cdd_LogIdx + 1u) % CDD_LOG_SIZE);
+    SchM_Exit_Cdd_RawLogger_LOG();
+}</code></pre>
+
+<h2 id="os">5. OS and the BSW Scheduler</h2>
+<p>AUTOSAR OS is a static, priority-based, preemptive RTOS derived from OSEK/VDX. Everything (tasks, priorities, alarms) is configured before compilation.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>OS object</th><th>Description</th><th>ComStack relevance</th></tr></thead>
+<tbody>
+<tr><td><b>Task</b> (basic / extended)</td><td>Unit of execution with a fixed priority. Extended tasks can wait for events.</td><td>Main functions (<code>Com_MainFunctionTx</code>, <code>CanNm_MainFunction</code>…) run in cyclic tasks</td></tr>
+<tr><td><b>ISR</b> (category 1 / 2)</td><td>Interrupt handlers; Cat 2 may call OS services</td><td>CAN Rx/Tx/bus-off/wake-up interrupts</td></tr>
+<tr><td><b>Alarm / Schedule table</b></td><td>Activate tasks periodically or at offsets</td><td>The 1/5/10 ms task grid</td></tr>
+<tr><td><b>Resource / Spinlock</b></td><td>Mutual exclusion (priority ceiling), multicore locks</td><td>Implement <code>SchM_Enter/Exit</code> exclusive areas</td></tr>
+<tr><td><b>OS-Application</b></td><td>Partitioning for memory protection and multicore</td><td>BSW on core 0, applications on core 1…</td></tr>
+</tbody></table></div>
+<p>The <strong>BSW Scheduler (SchM)</strong> is generated together with the RTE. It (1) calls every BSW main function from the task the integrator mapped it to, and (2) implements <em>exclusive areas</em> that protect data shared between ISRs and tasks.</p>
+
+<h3 id="rx-modes">Interrupt vs polling in the CAN driver</h3>
+<figure class="figure" id="fig-4-3">
+<svg class="dg" viewBox="0 0 790 230" role="img" aria-label="CAN reception in interrupt and polling mode">
+  <text class="s b" x="20" y="28">INTERRUPT MODE — low latency, ISR load depends on bus load</text>
+  <rect class="hw" x="20" y="40" width="130" height="50" rx="8"/><text class="c s b" x="85" y="62">Frame in</text><text class="c s b" x="85" y="77">HW mailbox</text>
+  <rect class="mcal" x="174" y="40" width="130" height="50" rx="8"/><text class="c s b" x="239" y="62">Can Rx ISR</text><text class="c xs" x="239" y="77">IRQ fires</text>
+  <rect class="ecua" x="328" y="40" width="130" height="50" rx="8"/><text class="c s b" x="393" y="62">CanIf_</text><text class="c s b" x="393" y="77">RxIndication()</text>
+  <rect class="svc" x="482" y="40" width="130" height="50" rx="8"/><text class="c s b" x="547" y="62">PduR_CanIf</text><text class="c s b" x="547" y="77">RxIndication()</text>
+  <rect class="svc" x="636" y="40" width="134" height="50" rx="8"/><text class="c s b" x="703" y="62">Com_</text><text class="c s b" x="703" y="77">RxIndication()</text>
+  <text class="s b" x="20" y="128">POLLING MODE — deterministic CPU load, adds up to one period of latency</text>
+  <rect class="hw" x="20" y="140" width="130" height="50" rx="8"/><text class="c s b" x="85" y="162">Frame in</text><text class="c s b" x="85" y="177">HW mailbox</text>
+  <rect class="mcal" x="174" y="140" width="130" height="50" rx="8"/><text class="c s b" x="239" y="162">Can_MainFunc-</text><text class="c s b" x="239" y="177">tion_Read()</text>
+  <rect class="ecua" x="328" y="140" width="130" height="50" rx="8"/><text class="c s b" x="393" y="162">CanIf_</text><text class="c s b" x="393" y="177">RxIndication()</text>
+  <rect class="svc" x="482" y="140" width="130" height="50" rx="8"/><text class="c s b" x="547" y="162">PduR_CanIf</text><text class="c s b" x="547" y="177">RxIndication()</text>
+  <rect class="svc" x="636" y="140" width="134" height="50" rx="8"/><text class="c s b" x="703" y="162">Com_</text><text class="c s b" x="703" y="177">RxIndication()</text>
+  <g class="ln"><path d="M150,65 H172" marker-end="url(#arw)"/><path d="M304,65 H326" marker-end="url(#arw)"/><path d="M458,65 H480" marker-end="url(#arw)"/><path d="M612,65 H634" marker-end="url(#arw)"/>
+  <path d="M150,165 H172" marker-end="url(#arw)"/><path d="M304,165 H326" marker-end="url(#arw)"/><path d="M458,165 H480" marker-end="url(#arw)"/><path d="M612,165 H634" marker-end="url(#arw)"/></g>
+  <text class="c xs" x="239" y="206">called cyclically, e.g. every 1 ms</text>
+  <text class="c xs" x="703" y="206">copies data; signals processed in</text><text class="c xs" x="703" y="219">Com_MainFunctionRx</text>
+</svg>
+<figcaption><b>Figure 4.3 — CAN reception: interrupt vs polling.</b> The chain above CanIf is identical. The choice is made per controller (and per Tx/Rx/bus-off/wake-up event) in the Can driver configuration (<code>CanRxProcessing = INTERRUPT | POLLING | MIXED</code>).</figcaption>
+</figure>
+
+<div class="callout pro"><div class="callout-title">In real projects</div>
+<p>When a frame is “sometimes missing” or “arrives late”, first check where its callbacks run: an Rx callback in ISR context that takes too long blocks other interrupts; a polling period that is too long adds latency and can cause mailbox overruns. Look at the CPU load and task mapping before suspecting the bus.</p></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Who usually supplies the MCAL and why?</summary><div><p>The semiconductor vendor, because only they know the peripheral registers of their microcontroller in detail. The BSW vendor supplies the layers above.</p></div></details>
+  <details><summary>Name three legitimate reasons for a CDD.</summary><div><p>Hard real-time requirements, non-standard hardware/protocols, functionality not specified by AUTOSAR, legacy code integration.</p></div></details>
+  <details><summary>Why is CanTrcv part of the ECU Abstraction and not the MCAL?</summary><div><p>Because the transceiver is an external chip on the ECU board, not a microcontroller peripheral. Its driver uses MCAL drivers (Dio/Spi) to reach it.</p></div></details>
+  <details><summary>What is an exclusive area?</summary><div><p>A critical section declared by a BSW module and implemented by SchM (interrupt lock, OS resource or spinlock) to protect data shared between contexts.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Services = what to do, ECU Abstraction = what is on this board, MCAL = how this chip works.</li>
+    <li>A CDD is the sanctioned way to do non-standard or timing-critical things; ComStack modules can talk to CDDs.</li>
+    <li>Main functions run in OS tasks via SchM; their periods define timing accuracy of COM, CanTp and NM.</li>
+    <li>Interrupt vs polling is a Can driver configuration that affects latency and CPU load.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

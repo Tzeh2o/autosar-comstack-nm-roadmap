@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>20 · Hands-on Labs &amp; Interview Prep — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Hands-on labs for signal packing, CanTp, CanNm simulation and a live NM monitor, capstone projects, a 16-week study plan and interview questions.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="20">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 20</span> Phase 4 · Practice</div>
+  <h1>Hands-on Labs &amp; Interview Prep</h1>
+  <p class="lead">Reading is not enough — build small pieces of the stack yourself. Four labs with ready-to-run code, five capstone project ideas, a 16-week plan and the interview questions you should be able to answer at the end.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>All levels</b></span>
+    <span class="meta">⏱ <b>20–40 h</b> practice</span>
+    <span class="meta">📁 Code in <b>labs/</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Pack and unpack signals in C like COM does</li>
+    <li>Segment and reassemble ISO-TP messages</li>
+    <li>Predict CanNm behaviour for multi-node scenarios</li>
+    <li>Monitor NM traffic on a (virtual) CAN bus</li>
+    <li>Plan a portfolio project</li>
+    <li>Answer typical ComStack/NM interview questions</li>
+  </ul>
+</div>
+
+<h2 id="setup">1. Lab environment</h2>
+<figure class="figure" id="fig-20-1">
+<svg class="dg" viewBox="0 0 780 230" role="img" aria-label="Lab setup with Python simulators, virtual CAN and optional hardware">
+  <rect class="frame" x="10" y="14" width="360" height="200" rx="12"/><text class="s b" x="24" y="34">Any OS · Python only (Labs 1–3)</text>
+  <rect class="app" x="30" y="48" width="150" height="40" rx="8"/><text class="c s b" x="105" y="66">Lab 1</text><text class="c xs" x="105" y="80">signal packing (C/Python)</text>
+  <rect class="app" x="200" y="48" width="150" height="40" rx="8"/><text class="c s b" x="275" y="66">Lab 2</text><text class="c xs" x="275" y="80">CanTp segmentation</text>
+  <rect class="nm" x="30" y="104" width="320" height="96" rx="8"/><text class="c s b" x="190" y="122">Lab 3 — CanNm simulator</text>
+  <g class="nm"><rect x="50" y="134" width="70" height="30" rx="6"/><rect x="155" y="134" width="70" height="30" rx="6"/><rect x="260" y="134" width="70" height="30" rx="6"/></g>
+  <g class="c xs b"><text x="85" y="153">Node A</text><text x="190" y="153">Node B</text><text x="295" y="153">Node C</text></g>
+  <line class="lnB" x1="50" y1="184" x2="330" y2="184"/><g class="ln"><line x1="85" y1="164" x2="85" y2="184"/><line x1="190" y1="164" x2="190" y2="184"/><line x1="295" y1="164" x2="295" y2="184"/></g>
+  <text class="c xs" x="190" y="196">in-memory bus, 10 ms ticks</text>
+  <rect class="frame" x="400" y="14" width="370" height="200" rx="12"/><text class="s b" x="414" y="34">Linux / WSL2 / Raspberry Pi (Lab 4)</text>
+  <rect class="svc" x="420" y="48" width="150" height="40" rx="8"/><text class="c s b" x="495" y="66">nm_monitor.py</text><text class="c xs" x="495" y="80">python-can</text>
+  <rect class="svc" x="600" y="48" width="150" height="40" rx="8"/><text class="c s b" x="675" y="66">can-utils</text><text class="c xs" x="675" y="80">cansend · candump</text>
+  <rect class="hl" x="420" y="112" width="330" height="28" rx="6"/><text class="c s b" x="585" y="131">vcan0 (virtual) or can0 (USB-CAN adapter)</text>
+  <rect class="hw" x="470" y="164" width="230" height="36" rx="8"/><text class="c s b" x="585" y="181">optional: dev board / real ECU</text><text class="c xs" x="585" y="194">S32K, STM32, AURIX, MCP2515 HAT…</text>
+  <g class="ln"><path d="M495,88 V110" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M675,88 V110" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M585,140 V162" marker-start="url(#arw)" marker-end="url(#arw)"/></g>
+</svg>
+<figcaption><b>Figure 20.1 — Lab setup.</b> Labs 1–3 run anywhere with Python 3 (Lab 1 also in C). Lab 4 uses python-can on a virtual SocketCAN bus — or on a real bus with a USB-CAN adapter (PEAK, Kvaser, Vector, CANable…) and a development board.</figcaption>
+</figure>
+
+<pre data-lang="bash"><code># Linux / WSL2: virtual CAN bus + tools
+sudo apt install can-utils python3-pip
+sudo modprobe vcan
+sudo ip link add dev vcan0 type vcan
+sudo ip link set up vcan0
+pip install python-can cantools
+candump vcan0            # terminal 1: watch the bus
+cansend vcan0 512#1210000000000000   # terminal 2: send an NM PDU (node 0x12, AW bit)</code></pre>
+<div class="callout note"><div class="callout-title">Windows without WSL</div>
+<p>Labs 1–3 run natively. For Lab 4 use <code>python nm_monitor.py --interface virtual --demo</code> (python-can's in-process virtual bus), or a USB-CAN adapter with its python-can interface (e.g. <code>--interface pcan --channel PCAN_USBBUS1</code>).</p></div>
+
+<h2 id="lab1">2. Lab 1 — Signal packing (COM internals)</h2>
+<p><strong>Files:</strong> <code>labs/lab01_signal_packing/signal_packing.c</code> and <code>signal_packing.py</code>. The program packs six signals into the 8-byte I-PDU from <a href="../02-comstack/09-com.html#fig-9-1">Figure 9.1</a> and unpacks them again, including a Motorola signal and a signed signal.</p>
+<pre data-lang="bash"><code>gcc -std=c99 -Wall -Wextra -o signal_packing signal_packing.c &amp;&amp; ./signal_packing
+python signal_packing.py</code></pre>
+<pre data-lang="output"><code>Packed I-PDU : 85 34 12 0A BC 7B 00 03
+Expected     : 85 34 12 0A BC 7B 00 03
+  Torque       raw=0xABC  phys=874  PASS
+  LongAccel    bytes=9C 0F raw=0xF9C phys=-1.00  PASS
+ALL TESTS PASSED</code></pre>
+<ul>
+  <li><strong>Exercise 1:</strong> add a 10-bit Motorola signal starting at bit 52; predict the bytes on paper first.</li>
+  <li><strong>Exercise 2:</strong> implement update-bit semantics (set on write, clear after “transmission”).</li>
+  <li><strong>Exercise 3:</strong> implement a signal group with a shadow buffer and an atomic copy function.</li>
+  <li><strong>Exercise 4:</strong> load a DBC with <code>cantools</code> and cross-check your encoder against <code>db.encode_message()</code>.</li>
+</ul>
+
+<h2 id="lab2">3. Lab 2 — CanTp segmentation</h2>
+<p><strong>File:</strong> <code>labs/lab02_cantp/cantp_segmentation.py</code>. Encodes SF/FF/CF/FC, CAN FD escapes, simulates a trace with block size and STmin, and reassembles with sequence-number checking. The default run reproduces the VIN trace from <a href="../02-comstack/10-cantp.html#example">Chapter 10</a>.</p>
+<pre data-lang="bash"><code>python cantp_segmentation.py --len 40 --bs 2 --stmin 10</code></pre>
+<pre data-lang="output"><code>    time     ID  data
+   0.000  0x7E8  10 28 00 01 02 03 04 05     FF  total len=40
+   0.002  0x7E0  30 02 0A 55 55 55 55 55     FC  CTS BS=2 STmin=10ms
+   0.012  0x7E8  21 06 07 08 09 0A 0B 0C     CF  SN=1
+   0.022  0x7E8  22 0D 0E 0F 10 11 12 13     CF  SN=2
+   0.024  0x7E0  30 02 0A 55 55 55 55 55     FC  CTS BS=2 STmin=10ms
+   ...</code></pre>
+<ul>
+  <li><strong>Exercise 1:</strong> add FC.WAIT handling with a maximum number of WAIT frames (<code>CanTpRxWftMax</code>).</li>
+  <li><strong>Exercise 2:</strong> add N_Bs/N_Cr timeout detection to the simulation.</li>
+  <li><strong>Exercise 3:</strong> support extended addressing (target address in byte 0).</li>
+</ul>
+
+<h2 id="lab3">4. Lab 3 — CanNm simulator</h2>
+<p><strong>File:</strong> <code>labs/lab03_cannm/cannm_simulator.py</code>. Simulates several CanNm nodes on one virtual bus with 10 ms main-function ticks, and prints state transitions plus an ASCII timeline. Compare the output with <a href="../03-network-management/15-cannm.html#fig-15-3">Figure 15.3</a>.</p>
+<pre data-lang="output"><code>Timeline (one character = 100 ms)   . Bus-Sleep  R Repeat Msg  N Normal  r Ready Sleep  P Prepare Bus-Sleep
+time [s]  0         1         2         3         4         5         6
+A(0x12)   RRRRRRRRRRRRRRRNrrrrrrrrrrrrrrrrrrrrrrrrrrrPPPPPPPPPPPPPPP.......
+B(0x0A)   RRRRRRRRRRRRRRRNNNNNNNNNNrrrrrrrrrrrrrrrrrrPPPPPPPPPPPPPPP.......
+C(0x21)   RRRRRRRRRRRRRRRrrrrrrrrrrrrrrrrrrrrrrrrrrrrPPPPPPPPPPPPPPP.......
+
+Last NM PDU on the bus at 2.25 s</code></pre>
+<p>Scenarios: <code>basic</code>, <code>restart</code> (NM PDU during Prepare Bus-Sleep), <code>rmr</code> (Repeat Message Request), <code>pn</code> (partial-network filter keeps node E asleep).</p>
+<ul>
+  <li><strong>Exercise 1:</strong> give one node a shorter NM-Timeout — observe the asynchronous shutdown that causes timeouts in real cars.</li>
+  <li><strong>Exercise 2:</strong> implement bus-load reduction (<code>CanNmMsgReducedTime</code>).</li>
+  <li><strong>Exercise 3:</strong> implement remote sleep indication.</li>
+  <li><strong>Exercise 4:</strong> build a two-cluster gateway with an NM coordinator that releases both clusters simultaneously.</li>
+</ul>
+
+<h2 id="lab4">5. Lab 4 — Live NM monitor</h2>
+<p><strong>File:</strong> <code>labs/lab04_vcan/nm_monitor.py</code> (needs <code>pip install python-can</code>). Decodes NM PDUs (node ID, CBV bits, user data) and infers the cluster state from silence time — the same logic as Section 5 of Chapter 19.</p>
+<pre data-lang="bash"><code>python nm_monitor.py --interface virtual --demo           # self-contained demo
+python nm_monitor.py --interface socketcan --channel vcan0  # then inject frames with cansend</code></pre>
+<ul>
+  <li><strong>Exercise 1:</strong> combine Lab 3 and Lab 4: let the simulator send its NM PDUs onto <code>vcan0</code>.</li>
+  <li><strong>Exercise 2:</strong> log to a file and write an offline checker that flags NM cycle-time violations (&gt; ±10%).</li>
+</ul>
+
+<h2 id="projects">6. Capstone project ideas</h2>
+<div class="card-grid">
+  <div class="card"><h4>🧱 Mini ComStack in C <span class="tag">advanced</span></h4><p>Implement simplified Can (SocketCAN backend), CanIf, PduR, Com with generated const config tables and the real API names. Test with vcan and python-can.</p></div>
+  <div class="card"><h4>🔌 NM node on hardware <span class="tag">advanced</span></h4><p>On an S32K/STM32 board or a Raspberry Pi + MCP2515, implement CanNm with a transceiver standby/sleep, and measure current in each state.</p></div>
+  <div class="card"><h4>⚙️ DBC → config generator <span class="tag">intermediate</span></h4><p>Python + cantools: generate COM-like signal tables (bit position, length, endianness, cycle) and a C header — a tiny “configuration tool”.</p></div>
+  <div class="card"><h4>🩺 UDS server <span class="tag">intermediate</span></h4><p>Use your Lab 2 CanTp (or the <code>can-isotp</code> package) to answer ReadDataByIdentifier, TesterPresent and DiagnosticSessionControl with S3 timeout.</p></div>
+  <div class="card"><h4>📈 Trace analyzer <span class="tag">beginner+</span></h4><p>Parse candump/ASC logs and report: cycle times per ID, missing frames, NM timeline, wake-up reasons (AW bit), last NM PDU → sleep time.</p></div>
+</div>
+
+<h2 id="plan">7. A 16-week study plan</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Weeks</th><th>Chapters</th><th>Goal</th><th>Deliverable</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>01</td><td>C bit manipulation, CAN basics</td><td>Lab 1 in Python</td></tr>
+<tr><td>2</td><td>02–03</td><td>Layered architecture, SWC/RTE</td><td>Draw Figure 2.1 and 3.2 from memory</td></tr>
+<tr><td>3</td><td>04–05</td><td>BSW, CDD, methodology, ARXML</td><td>Read one SWS (COM chapter 7 intro) + inspect an ARXML file</td></tr>
+<tr><td>4</td><td>06</td><td>ComStack big picture, Tx/Rx chains</td><td>Recite the Tx/Rx call sequence</td></tr>
+<tr><td>5</td><td>07</td><td>Can, CanIf, CanTrcv</td><td>Lab 1 in C</td></tr>
+<tr><td>6</td><td>08–09</td><td>PduR, COM</td><td>COM transmission mode exercise (timing diagrams by hand)</td></tr>
+<tr><td>7</td><td>10</td><td>CanTp, diagnostics path</td><td>Lab 2 + exercises</td></tr>
+<tr><td>8</td><td>11–12</td><td>LIN/FR/Ethernet, IpduM, SecOC, E2E</td><td>Summary sheet per module</td></tr>
+<tr><td>9</td><td>—</td><td>Consolidation</td><td>Trace analyzer project (start)</td></tr>
+<tr><td>10</td><td>13–14</td><td>NM concepts, ComM</td><td>Draw Figure 13.2 and 14.2 from memory</td></tr>
+<tr><td>11</td><td>15</td><td>CanNm</td><td>Lab 3 + exercises 1–2</td></tr>
+<tr><td>12</td><td>16</td><td>CanSM, bus-off, wake-up</td><td>Write the wake-up sequence with real API names</td></tr>
+<tr><td>13</td><td>17</td><td>Partial networking</td><td>Lab 3 PN scenario + exercise</td></tr>
+<tr><td>14</td><td>18</td><td>Configuration workflow</td><td>Configuration checklist for an imaginary ECU</td></tr>
+<tr><td>15</td><td>19</td><td>Debugging &amp; testing</td><td>Lab 4 + NM test suite draft</td></tr>
+<tr><td>16+</td><td>20</td><td>Capstone</td><td>One project in your portfolio (GitHub)</td></tr>
+</tbody></table></div>
+
+<h2 id="interview">8. Interview questions</h2>
+<div class="quiz">
+  <details><summary>Describe the Tx path of a signal from an SWC to the CAN bus.</summary><div><p><code>Rte_Write</code> → <code>Com_SendSignal</code> (packs into I-PDU, evaluates transfer property/TMS) → in <code>Com_MainFunctionTx</code> or immediately <code>PduR_ComTransmit</code> → <code>CanIf_Transmit</code> (maps to CAN ID and HTH) → <code>Can_Write</code>. Confirmation: Tx interrupt → <code>CanIf_TxConfirmation</code> → <code>PduR_CanIfTxConfirmation</code> → <code>Com_TxConfirmation</code> → optional RTE notification.</p></div></details>
+  <details><summary>What is the difference between a SWC and a CDD?</summary><div><p>An SWC is standardized application software that only communicates via RTE ports and has no hardware access. A CDD is a non-standardized module that may span all BSW layers, access hardware directly and offer both RTE ports and BSW-style C interfaces; used for timing-critical or non-standard functions.</p></div></details>
+  <details><summary>Explain the CanNm states and the role of the NM-Timeout.</summary><div><p>Bus-Sleep, Network Mode (Repeat Message, Normal Operation, Ready Sleep), Prepare Bus-Sleep. The NM-Timeout is restarted on each NM PDU sent/received; in Ready Sleep its expiry means no node needs the bus, so the node enters Prepare Bus-Sleep — all nodes do so simultaneously.</p></div></details>
+  <details><summary>What is the difference between ComM FULL_COM_NETWORK_REQUESTED and FULL_COM_READY_SLEEP?</summary><div><p>In NETWORK_REQUESTED the ECU has an active request and keeps the network awake (CanNm sends NM PDUs). In READY_SLEEP it has full communication but no own request — it follows the cluster to sleep.</p></div></details>
+  <details><summary>How does bus-off recovery work in AUTOSAR?</summary><div><p>CanSM gets <code>CanSM_ControllerBusOff</code>, reports bus-off to BswM/ComM (silent), waits L1 (fast) or L2 (slow, after N bus-offs), restarts the controller, and considers recovery successful when a transmission is confirmed within <code>CanSMBorTimeTxEnsured</code>.</p></div></details>
+  <details><summary>Explain PERIODIC, DIRECT and MIXED transmission modes and MDT.</summary><div><p>PERIODIC sends cyclically; DIRECT sends on triggering signal writes (with optional repetitions); MIXED combines both. MDT is the minimum delay between two transmissions of the same I-PDU to limit bus load.</p></div></details>
+  <details><summary>What is an I-PDU group and who controls it?</summary><div><p>A set of I-PDUs in COM that can be started/stopped together (Tx/Rx, deadline monitoring). BswM controls them based on ComM/CanSM/Dcm modes, so application frames are only exchanged when communication is allowed.</p></div></details>
+  <details><summary>How does a passive wake-up flow through the stack?</summary><div><p>Transceiver/controller detects wake-up → EcuM_CheckWakeup / EcuM_SetWakeupEvent → validation (frame received) → EcuM_ValidateWakeupEvent → ComM_EcuM_WakeUpIndication → CanSM FULL → Nm_PassiveStartUp → CanNm Repeat Message → BswM starts I-PDU groups.</p></div></details>
+  <details><summary>What do BS and STmin mean in ISO-TP?</summary><div><p>Block Size: number of consecutive frames the sender may send before waiting for the next Flow Control (0 = no more FC). STmin: minimum time between consecutive frames, requested by the receiver.</p></div></details>
+  <details><summary>Why is PduR needed if COM could call CanIf directly?</summary><div><p>Bus independence and flexibility: PduR decouples upper modules from bus-specific lower modules, enables multicast, gateways, TP/IF handling and routing path groups. For simple cases zero-cost operation removes the overhead.</p></div></details>
+  <details><summary>What is partial networking and what is EIRA?</summary><div><p>PN lets only ECUs of the requested Partial Network Clusters wake on an active bus, using PNC bits in NM PDUs and selective wake-up transceivers. EIRA is the aggregated set of internal and external PNC requests that CanNm passes to ComM's PNC state machines.</p></div></details>
+  <details><summary>How do E2E and SecOC differ?</summary><div><p>E2E (CRC + counter + Data ID) detects faults for functional safety; SecOC (MAC + freshness with a secret key) detects intentional manipulation for security. They are complementary.</p></div></details>
+  <details><summary>What is the purpose of CanIf PDU channel modes?</summary><div><p>To enable/disable Tx and Rx of all PDUs of a controller independently of the controller state: OFFLINE, TX_OFFLINE (listen only), TX_OFFLINE_ACTIVE (simulated Tx), ONLINE. CanSM uses them to implement no/silent/full communication.</p></div></details>
+  <details><summary>An ECU drains the battery overnight. How do you investigate?</summary><div><p>Record the bus overnight (or replicate): which node sends NM PDUs (Source Node ID, AW bit)? On the suspect ECU check ComM user requests, Dcm session, BswM run requests, wake-up sources (spurious wake-ups without validation), and measure current to see whether it sleeps at all.</p></div></details>
+  <details><summary>Name the configuration classes and give an example of each.</summary><div><p>Pre-compile (<code>#define</code> e.g. DET on/off), link-time (const tables in object code), post-build (separately flashed or selectable data set, e.g. variant routing tables).</p></div></details>
+</div>
+
+<h2 id="next">9. Where to go next</h2>
+<ul>
+  <li><strong>Automotive Ethernet &amp; SOME/IP in depth</strong> — SoAd, Sd, TcpIp configuration; Wireshark analysis.</li>
+  <li><strong>AUTOSAR Adaptive Platform</strong> — ara::com, service-oriented communication, execution management.</li>
+  <li><strong>Security</strong> — SecOC, Csm/CryIf/KeyM, ISO/SAE 21434.</li>
+  <li><strong>Functional safety</strong> — E2E, ISO 26262, safety mechanisms in BSW.</li>
+  <li><strong>Diagnostics</strong> — Dcm/Dem configuration, UDS, flash bootloaders.</li>
+</ul>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>Run all four labs; then extend them with the exercises — that's where understanding becomes skill.</li>
+    <li>Pick one capstone project and publish it — it's your best proof of competence.</li>
+    <li>Use the interview questions as a final self-check of the whole roadmap.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

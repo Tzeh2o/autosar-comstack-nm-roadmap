@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 · SWC, Ports, Interfaces &amp; RTE — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Software Components (SWC), ports, port interfaces, runnables, RTE events and the Virtual Functional Bus explained for beginners.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="03">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 03</span> Phase 1 · Foundations</div>
+  <h1>SWC, Ports, Interfaces &amp; the RTE</h1>
+  <p class="lead">The application side of AUTOSAR: what a Software Component (SWC) is, how it talks through ports, and how the Runtime Environment (RTE) turns a “write to port” into either a memory copy or a CAN frame.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot"></span><b>Beginner</b></span>
+    <span class="meta">⏱ <b>6–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapter 02</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Define SWC, port, port interface, runnable and RTE event</li>
+    <li>List the SWC types and when each is used</li>
+    <li>Choose between Sender-Receiver and Client-Server</li>
+    <li>Explain the Virtual Functional Bus (VFB)</li>
+    <li>Trace how an RTE write becomes a COM signal</li>
+    <li>Read typical RTE API calls in SWC code</li>
+  </ul>
+</div>
+
+<h2 id="swc">1. What is a Software Component (SWC)?</h2>
+<p>A <strong>Software Component</strong> is the AUTOSAR unit of application software — a self-contained block with a clearly defined interface. It consists of:</p>
+<ul>
+  <li><strong>Ports</strong> — its only doors to the outside world (no global variables, no direct calls to other SWCs or BSW).</li>
+  <li><strong>Internal behaviour</strong> — a set of <em>runnable entities</em> (C functions) and the <em>RTE events</em> that trigger them.</li>
+  <li><strong>Implementation</strong> — the actual C code (or object code) plus resource information (memory, execution time).</li>
+</ul>
+<p>Because the SWC only talks through ports, it does not know (and must not care) whether its partner sits on the same ECU or on another one across the CAN bus. That is the key idea that lets the ComStack stay invisible to application developers.</p>
+
+<figure class="figure" id="fig-3-1">
+<svg class="dg" viewBox="0 0 760 300" role="img" aria-label="Anatomy of an AUTOSAR software component">
+  <rect class="app" x="210" y="24" width="340" height="252" rx="14"/>
+  <text class="c h" x="380" y="50">SWC «Application» DoorControl</text>
+  <text class="c xs" x="380" y="66">Internal behaviour</text>
+  <rect class="n" x="250" y="78" width="260" height="40" rx="8"/><text class="c b" x="380" y="96">RE_DoorCtrl_Init</text><text class="c xs" x="380" y="111">triggered by InitEvent</text>
+  <rect class="n" x="250" y="128" width="260" height="40" rx="8"/><text class="c b" x="380" y="146">RE_DoorCtrl_Cyclic</text><text class="c xs" x="380" y="161">triggered by TimingEvent (10 ms)</text>
+  <rect class="n" x="250" y="178" width="260" height="40" rx="8"/><text class="c b" x="380" y="196">RE_DoorCtrl_OnSwitch</text><text class="c xs" x="380" y="211">triggered by DataReceivedEvent</text>
+  <text class="c s" x="380" y="250">Implementation: DoorControl.c · Rte_DoorControl.h</text>
+  <!-- R ports (left) -->
+  <rect class="rte" x="202" y="90" width="16" height="16"/><path class="fillO" d="M205,92 L215,98 L205,104 z"/>
+  <rect class="rte" x="202" y="150" width="16" height="16"/><path class="fillO" d="M205,152 L215,158 L205,164 z"/>
+  <rect class="svc" x="202" y="210" width="16" height="16"/><circle class="fillL" cx="210" cy="218" r="3"/>
+  <text class="e b" x="192" y="98">RpVehicleSpeed</text><text class="e xs" x="192" y="111">R-Port · Sender-Receiver</text>
+  <text class="e b" x="192" y="158">RpDoorSwitch</text><text class="e xs" x="192" y="171">R-Port · Sender-Receiver</text>
+  <text class="e b" x="192" y="218">RpNvMService</text><text class="e xs" x="192" y="231">R-Port · Client-Server (client)</text>
+  <!-- P ports (right) -->
+  <rect class="rte" x="542" y="110" width="16" height="16"/><path class="fillO" d="M545,112 L555,118 L545,124 z"/>
+  <rect class="svc" x="542" y="190" width="16" height="16"/><circle class="fillL" cx="550" cy="198" r="3"/>
+  <text class="b" x="568" y="118">PpDoorLockCmd</text><text class="xs" x="568" y="131">P-Port · Sender-Receiver</text>
+  <text class="b" x="568" y="198">PpDoorDiag</text><text class="xs" x="568" y="211">P-Port · Client-Server (server)</text>
+</svg>
+<figcaption><b>Figure 3.1 — Anatomy of an SWC.</b> R-Ports (required) receive data or call services; P-Ports (provided) send data or offer services. Runnables are plain C functions; the RTE calls them when their events occur.</figcaption>
+</figure>
+
+<h3 id="types">SWC types</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Type</th><th>Purpose</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>Application SWC</b></td><td>Hardware-independent vehicle function logic</td><td>Door lock logic, cruise control</td></tr>
+<tr><td><b>Sensor/Actuator SWC</b></td><td>Converts electrical values to physical values (and back) for one sensor/actuator; uses IoHwAb</td><td>Read pedal sensor voltage → pedal position %</td></tr>
+<tr><td><b>Composition SWC</b></td><td>Groups other SWCs hierarchically; has no own code</td><td>“BodyFunctions” containing door, window, light SWCs</td></tr>
+<tr><td><b>Parameter SWC</b></td><td>Provides calibration parameters to others</td><td>Coding/variant parameters</td></tr>
+<tr><td><b>NvBlock SWC</b></td><td>Wraps NvM blocks as ports for convenient NV data access</td><td>Persistent mileage, learned values</td></tr>
+<tr><td><b>Service SWC</b></td><td>Represents a BSW service (ComM, NvM, Dem, EcuM…) in the RTE world</td><td>The ComM “user” ports an SWC uses to request communication</td></tr>
+<tr><td><b>ECU Abstraction SWC</b></td><td>Gives SWCs access to ECU-specific I/O (e.g. IoHwAb)</td><td>Digital inputs of this particular ECU board</td></tr>
+<tr><td><b>Complex Device Driver SWC</b></td><td>The RTE-facing side of a CDD (see <a href="04-bsw-mcal-cdd.html">Chapter 4</a>)</td><td>Special motor control with direct timer access</td></tr>
+<tr><td><b>Service Proxy SWC</b></td><td>Distributes mode requests across ECUs</td><td>Vehicle-wide mode distribution</td></tr>
+</tbody></table></div>
+
+<h2 id="ports">2. Ports and port interfaces</h2>
+<p>A <strong>port</strong> is typed by a <strong>port interface</strong> which defines <em>what</em> is exchanged. Two ports can be connected only if their interfaces are compatible.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Port interface</th><th>Semantics</th><th>Typical RTE API</th><th>Goes over the bus?</th></tr></thead>
+<tbody>
+<tr><td><b>Sender-Receiver (S/R)</b></td><td>Data distribution: one sender, n receivers (or n:1). Data elements, last-is-best or queued.</td><td><code>Rte_Write</code>, <code>Rte_Read</code>, <code>Rte_Send</code>, <code>Rte_Receive</code>, <code>Rte_IWrite</code>, <code>Rte_IRead</code></td><td><b>Yes</b> — mapped to COM signals</td></tr>
+<tr><td><b>Client-Server (C/S)</b></td><td>Function call: client invokes operation, server executes; sync or async</td><td><code>Rte_Call</code>, <code>Rte_Result</code></td><td>Possible (via transformers/SOME/IP), usually intra-ECU</td></tr>
+<tr><td><b>Mode-Switch</b></td><td>Distribution of modes (state machines) e.g. ECU state, communication mode</td><td><code>Rte_Switch</code>, <code>Rte_Mode</code></td><td>No (intra-ECU)</td></tr>
+<tr><td><b>Parameter</b></td><td>Read-only calibration data</td><td><code>Rte_Prm</code>, <code>Rte_CData</code></td><td>No</td></tr>
+<tr><td><b>NvData</b></td><td>Access to non-volatile data</td><td><code>Rte_Read/Write</code> on NvBlock SWC</td><td>No</td></tr>
+<tr><td><b>Trigger</b></td><td>Trigger execution of runnables in another SWC</td><td><code>Rte_Trigger</code></td><td>No</td></tr>
+</tbody></table></div>
+
+<div class="callout analogy"><div class="callout-title">Analogy — S/R vs C/S</div>
+<p><strong>Sender-Receiver</strong> is a radio broadcast: the station transmits the current temperature, anyone tuned in reads the latest value, nobody answers. <strong>Client-Server</strong> is a phone call: you ask a specific question (“store this block”), and the server answers (“done / error”).</p></div>
+
+<h3 id="sr-details">Sender-Receiver details that matter for the ComStack</h3>
+<ul>
+  <li><strong>Last-is-best vs queued.</strong> Normal signals are “last-is-best” (a new value overwrites the old one). Queued semantics (<code>Rte_Send/Rte_Receive</code>) keep every value in a FIFO.</li>
+  <li><strong>Explicit vs implicit access.</strong> <code>Rte_Read/Rte_Write</code> access data immediately. <code>Rte_IRead/Rte_IWrite</code> work on a copy taken at runnable start and written back at runnable end — guaranteed consistency during one execution.</li>
+  <li><strong>Init value.</strong> Every data element has an initial value; until the first frame is received, the receiver reads this value.</li>
+  <li><strong>Communication status.</strong> <code>Rte_Read</code> can return <code>RTE_E_NEVER_RECEIVED</code>, <code>RTE_E_MAX_AGE_EXCEEDED</code> (timeout from COM deadline monitoring) or <code>RTE_E_INVALID</code> (invalid value received). Good SWCs check these!</li>
+</ul>
+
+<pre data-lang="c"><code>#include "Rte_DoorControl.h"          /* generated by the RTE generator for this SWC */
+
+FUNC(void, DoorControl_CODE) RE_DoorCtrl_Cyclic(void)
+{
+    uint16 speedRaw;
+    Std_ReturnType ret = Rte_Read_RpVehicleSpeed_VehicleSpeed(&amp;speedRaw);
+
+    if (ret == RTE_E_OK) {
+        /* auto-lock doors above 15 km/h (raw resolution 0.01 km/h) */
+        if (speedRaw &gt; 1500u) {
+            (void)Rte_Write_PpDoorLockCmd_LockRequest(TRUE);
+        }
+    } else if ((ret &amp; RTE_E_MAX_AGE_EXCEEDED) != 0u) {
+        /* frame carrying VehicleSpeed timed out on CAN -&gt; use safe default */
+        (void)Rte_Write_PpDoorLockCmd_LockRequest(FALSE);
+    } else {
+        /* RTE_E_NEVER_RECEIVED etc. */
+    }
+}</code></pre>
+
+<h2 id="vfb">3. The Virtual Functional Bus (VFB)</h2>
+<p>At design time, SWCs are connected on a purely logical <strong>Virtual Functional Bus</strong>: “DoorControl needs VehicleSpeed, which BrakeControl provides”. Only later, in the <em>system configuration</em>, are SWCs mapped to ECUs. If two connected SWCs end up on different ECUs, the connection must be realized by a frame on a network — and that is where the ComStack enters.</p>
+
+<figure class="figure" id="fig-3-2">
+<svg class="dg" viewBox="0 0 800 420" role="img" aria-label="From the virtual functional bus to ECUs connected by CAN">
+  <text class="s b" x="20" y="22">① VFB VIEW — design time, no ECUs yet</text>
+  <rect class="app" x="120" y="36" width="120" height="50" rx="8"/><text class="c b" x="180" y="58">SWC A</text><text class="c xs" x="180" y="74">BrakeControl</text>
+  <rect class="app" x="340" y="36" width="120" height="50" rx="8"/><text class="c b" x="400" y="58">SWC B</text><text class="c xs" x="400" y="74">StabilityCtrl</text>
+  <rect class="app" x="560" y="36" width="120" height="50" rx="8"/><text class="c b" x="620" y="58">SWC C</text><text class="c xs" x="620" y="74">DoorControl</text>
+  <g class="ln"><line x1="180" y1="86" x2="180" y2="110"/><line x1="400" y1="86" x2="400" y2="110"/><line x1="620" y1="86" x2="620" y2="110"/></g>
+  <rect class="rte" x="60" y="110" width="680" height="26" rx="13" style="stroke-dasharray:6 4"/>
+  <text class="c s b" x="400" y="127">Virtual Functional Bus — VehicleSpeed: A → B, A → C</text>
+  <path class="ln" d="M400,142 V166" marker-end="url(#arw)"/><text class="s" x="412" y="160">system configuration: map SWCs to ECUs</text>
+  <text class="s b" x="20" y="186">② DEPLOYED VIEW — after mapping</text>
+  <rect class="frame" x="40" y="194" width="380" height="170" rx="10"/><text class="s b" x="52" y="212">ECU 1 (Chassis)</text>
+  <rect class="frame" x="480" y="194" width="280" height="170" rx="10"/><text class="s b" x="492" y="212">ECU 2 (Body)</text>
+  <rect class="app" x="60" y="220" width="120" height="34" rx="6"/><text class="c b" x="120" y="242">SWC A</text>
+  <rect class="app" x="280" y="220" width="120" height="34" rx="6"/><text class="c b" x="340" y="242">SWC B</text>
+  <rect class="app" x="560" y="220" width="120" height="34" rx="6"/><text class="c b" x="620" y="242">SWC C</text>
+  <rect class="rte" x="60" y="264" width="340" height="28" rx="6"/><text class="e s b" x="392" y="283">RTE</text>
+  <rect class="rte" x="500" y="264" width="240" height="28" rx="6"/><text class="e s b" x="732" y="283">RTE</text>
+  <rect class="svc" x="60" y="302" width="340" height="46" rx="6"/><text class="c s" x="230" y="331">COM · PduR · CanIf · Can</text>
+  <rect class="svc" x="500" y="302" width="240" height="46" rx="6"/><text class="c s" x="650" y="331">Can · CanIf · PduR · COM</text>
+  <line class="lnB" x1="30" y1="396" x2="770" y2="396"/><text class="s b" x="34" y="414">CAN bus</text>
+  <path class="lnA" d="M100,254 V278 H320 V258" marker-end="url(#arwA)"/>
+  <text class="s b" x="200" y="273" style="fill:var(--d-hl-s)">RTE copy</text>
+  <path class="lnP" d="M150,254 V316 H380 V396 H520 V316 H600 V258" marker-end="url(#arwP)"/>
+  <text class="s b" x="420" y="388" style="fill:var(--d-nm-s)">CAN frame</text>
+</svg>
+<figcaption><b>Figure 3.2 — From VFB to deployed ECUs.</b> The same port connection is implemented in two different ways: A → B on the same ECU becomes a simple RTE buffer copy (teal); A → C across ECUs becomes <code>Rte_Write → Com_SendSignal → … → CAN frame → … → Com_ReceiveSignal → Rte_Read</code> (pink). SWC code is identical in both cases.</figcaption>
+</figure>
+
+<h2 id="rte">4. The Runtime Environment (RTE)</h2>
+<p>The RTE is <strong>generated code</strong>, created per ECU by an RTE generator from the ECU configuration. It has two jobs:</p>
+<ol>
+  <li><strong>Communication</strong> — implement every port connection: buffers for intra-ECU, calls to COM for inter-ECU, calls to BSW services for service ports.</li>
+  <li><strong>Scheduling</strong> — call each runnable when its RTE event fires, inside the OS task the integrator mapped it to.</li>
+</ol>
+<p>For inter-ECU S/R communication the generated code is often as simple as:</p>
+<pre data-lang="c"><code>/* Generated in Rte.c (simplified) */
+Std_ReturnType Rte_Write_BrakeControl_PpVehicleSpeed_VehicleSpeed(uint16 data)
+{
+    Std_ReturnType ret = RTE_E_OK;
+    /* signal mapped to ISignal "VehicleSpeed" -&gt; COM handle 12 */
+    if (Com_SendSignal(ComConf_ComSignal_VehicleSpeed_Tx, &amp;data) != E_OK) {
+        ret = RTE_E_COM_STOPPED;   /* e.g. the I-PDU group is stopped (no communication) */
+    }
+    return ret;
+}</code></pre>
+
+<h3 id="events">RTE events → runnables → OS tasks</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>RTE event</th><th>Fires when…</th><th>Typical use</th></tr></thead>
+<tbody>
+<tr><td><code>InitEvent</code></td><td>The RTE starts (<code>Rte_Start()</code>)</td><td>Initialize SWC variables</td></tr>
+<tr><td><code>TimingEvent</code></td><td>Periodically (e.g. every 10 ms)</td><td>Control loops, cyclic logic</td></tr>
+<tr><td><code>DataReceivedEvent</code></td><td>New data arrived on an R-port (from COM: Rx indication)</td><td>React to a received signal</td></tr>
+<tr><td><code>DataReceiveErrorEvent</code></td><td>COM reports a timeout or invalid value</td><td>Fallback behaviour</td></tr>
+<tr><td><code>DataSendCompletedEvent</code></td><td>Transmission confirmed by COM</td><td>Sequenced sending</td></tr>
+<tr><td><code>OperationInvokedEvent</code></td><td>A client calls a server operation</td><td>Server runnables</td></tr>
+<tr><td><code>ModeSwitchEvent</code></td><td>A mode changes (e.g. communication mode)</td><td>React to <code>FULL_COMMUNICATION</code>/<code>NO_COMMUNICATION</code></td></tr>
+<tr><td><code>BackgroundEvent</code></td><td>Whenever the CPU is idle</td><td>Low-priority work</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-3-3">
+<svg class="dg" viewBox="0 0 760 270" role="img" aria-label="Mapping of RTE events to runnables and OS tasks">
+  <text class="c s b" x="120" y="22">RTE event</text><text class="c s b" x="380" y="22">Runnable entity (SWC)</text><text class="c s b" x="640" y="22">OS task (integrator)</text>
+  <rect class="rte" x="20" y="38" width="200" height="48" rx="8"/><text class="c b" x="120" y="60">InitEvent</text><text class="c xs" x="120" y="76">once at Rte_Start()</text>
+  <rect class="rte" x="20" y="110" width="200" height="48" rx="8"/><text class="c b" x="120" y="132">TimingEvent</text><text class="c xs" x="120" y="148">period 10 ms</text>
+  <rect class="rte" x="20" y="182" width="200" height="48" rx="8"/><text class="c b" x="120" y="204">DataReceivedEvent</text><text class="c xs" x="120" y="220">RpDoorSwitch updated</text>
+  <rect class="app" x="280" y="38" width="200" height="48" rx="8"/><text class="c b" x="380" y="66">RE_DoorCtrl_Init</text>
+  <rect class="app" x="280" y="110" width="200" height="48" rx="8"/><text class="c b" x="380" y="138">RE_DoorCtrl_Cyclic</text>
+  <rect class="app" x="280" y="182" width="200" height="48" rx="8"/><text class="c b" x="380" y="210">RE_DoorCtrl_OnSwitch</text>
+  <rect class="svc" x="540" y="38" width="200" height="48" rx="8"/><text class="c b" x="640" y="60">Task_Init</text><text class="c xs" x="640" y="76">startup, before cyclic tasks</text>
+  <rect class="svc" x="540" y="110" width="200" height="48" rx="8"/><text class="c b" x="640" y="132">Task_10ms (prio 10)</text><text class="c xs" x="640" y="148">+ Com_MainFunctionRx/Tx via SchM</text>
+  <rect class="svc" x="540" y="182" width="200" height="48" rx="8"/><text class="c b" x="640" y="204">Task_Event (prio 12)</text><text class="c xs" x="640" y="220">activated by the RTE</text>
+  <g class="ln"><path d="M220,62 H278" marker-end="url(#arw)"/><path d="M220,134 H278" marker-end="url(#arw)"/><path d="M220,206 H278" marker-end="url(#arw)"/><path d="M480,62 H538" marker-end="url(#arw)"/><path d="M480,134 H538" marker-end="url(#arw)"/><path d="M480,206 H538" marker-end="url(#arw)"/></g>
+  <text class="c xs" x="249" y="54">triggers</text><text class="c xs" x="509" y="54">mapped to</text>
+  <text class="c s" x="380" y="258">Com_RxIndication → RTE callback (Rte_COMCbk_&lt;signal&gt;) → OS ActivateTask/SetEvent → runnable executes</text>
+</svg>
+<figcaption><b>Figure 3.3 — RTE events, runnables and OS tasks.</b> The SWC developer defines events and runnables; the integrator maps runnables to OS tasks. The same task often also runs BSW main functions, which matters for end-to-end latency.</figcaption>
+</figure>
+
+<h2 id="datatypes">5. Data types: from physical value to bits</h2>
+<p>AUTOSAR distinguishes three levels of data types — this is how the physical value in the SWC relates to the raw bits on the bus:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Level</th><th>Describes</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><b>Application data type</b></td><td>Physical meaning: range, unit, CompuMethod</td><td><code>VehicleSpeed_T</code>: 0 … 655.35 km/h</td></tr>
+<tr><td><b>Implementation data type</b></td><td>How it is stored in C</td><td><code>uint16</code></td></tr>
+<tr><td><b>CompuMethod</b></td><td>Conversion physical ↔ internal (linear, text table…)</td><td>phys = raw × 0.01 + 0</td></tr>
+<tr><td><b>Base type</b></td><td>Platform encoding</td><td>16-bit unsigned</td></tr>
+</tbody></table></div>
+<p>On the network side, the <code>ISignal</code> has its own length (e.g. 16 bits) and <code>CompuMethod</code>. If both sides agree (they usually do, since they come from the same OEM database), COM passes the raw value straight through to the RTE.</p>
+
+<div class="callout warn"><div class="callout-title">Common beginner mistake</div>
+<p>Thinking the SWC “sends a CAN message”. It doesn't. It writes a <em>data element</em>. Whether, when and in which frame it goes out is decided entirely by the ComStack configuration (signal-to-PDU mapping, transmission mode, cycle time). Changing the cycle time never requires changing SWC code.</p></div>
+
+<h2 id="comm-user">6. How SWCs interact with communication management</h2>
+<p>Besides data, SWCs may also need to <em>request</em> the network. A function such as “remote keyless entry” must keep the CAN bus awake while it is active. It does this through a <strong>service port</strong> to ComM (a <em>ComM user</em>):</p>
+<pre data-lang="c"><code>/* SWC requests full communication while the function is active */
+(void)Rte_Call_UR_ComMUser_KeylessEntry_RequestComMode(COMM_FULL_COMMUNICATION);
+/* ...and releases it when finished, allowing the network to go to sleep */
+(void)Rte_Call_UR_ComMUser_KeylessEntry_RequestComMode(COMM_NO_COMMUNICATION);</code></pre>
+<p>You will see in <a href="../03-network-management/14-comm.html">Chapter 14</a> how this request travels to ComM, then to CanNm, and how it keeps the whole network awake.</p>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Two SWCs are connected via an S/R port. Who decides whether the data goes over CAN?</summary><div><p>The system configuration — the mapping of SWCs to ECUs and of data elements to ISignals. The SWCs and their code are unaware of it.</p></div></details>
+  <details><summary>What does <code>RTE_E_MAX_AGE_EXCEEDED</code> tell an SWC?</summary><div><p>That COM's reception deadline monitoring detected a timeout: the I-PDU carrying the signal was not received within the configured time. The value read is the last received (or a replacement value, depending on configuration).</p></div></details>
+  <details><summary>Why use <code>Rte_IRead</code> instead of <code>Rte_Read</code>?</summary><div><p>Implicit access guarantees that the value is stable during the whole runnable execution (copy at start), avoiding inconsistent decisions if a new frame arrives mid-execution. The cost is RAM for copies and slightly older data.</p></div></details>
+  <details><summary>Which SWC type converts a sensor's voltage into a physical value?</summary><div><p>A Sensor/Actuator SWC, typically using the IoHwAb (ECU abstraction) via service ports.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>An SWC = ports + runnables + events + implementation; it talks only through ports.</li>
+    <li>Sender-Receiver interfaces carry the data that ends up as COM signals on the bus.</li>
+    <li>The VFB is location-transparent; mapping to ECUs decides whether the RTE copies data or calls COM.</li>
+    <li>The RTE is generated: it implements connections and schedules runnables inside OS tasks.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

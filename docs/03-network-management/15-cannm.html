@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>15 · CanNm &amp; the Nm Interface — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR CAN Network Management in depth: state machine, NM PDU and Control Bit Vector, timers, timing diagram, features and the generic Nm interface with NM coordinator.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="15">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 15</span> Phase 3 · Network Management</div>
+  <h1>CanNm &amp; the Nm Interface</h1>
+  <p class="lead">The heart of network management on CAN. You will learn the CanNm state machine state by state, decode NM PDUs on a trace, size the timers, and see how the generic Nm module connects CanNm to ComM — including coordinated shutdown across several networks.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Intermediate → Advanced</b></span>
+    <span class="meta">⏱ <b>10–14 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 13–14</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Draw the CanNm state machine with all transitions</li>
+    <li>Decode an NM PDU and its Control Bit Vector</li>
+    <li>Explain every CanNm timer and pick sensible values</li>
+    <li>Read a multi-node NM timing diagram</li>
+    <li>Use passive mode, immediate Tx, bus-load reduction</li>
+    <li>Explain the Nm interface and NM coordinator</li>
+  </ul>
+</div>
+
+<h2 id="idea">1. The algorithm in five sentences</h2>
+<ol class="steps">
+  <li><strong>Every node that needs the bus sends NM PDUs periodically</strong> (cycle time e.g. 500 ms–1 s).</li>
+  <li><strong>Every node restarts its NM-Timeout timer</strong> whenever it sends or receives an NM PDU.</li>
+  <li>A node that no longer needs the bus <strong>stops sending NM PDUs</strong> but keeps listening (Ready Sleep).</li>
+  <li>When the NM-Timeout expires — i.e. <strong>nobody sent an NM PDU for that long</strong> — all nodes enter Prepare Bus-Sleep at roughly the same moment.</li>
+  <li>After a further wait time with no new activity, all nodes go to <strong>Bus-Sleep</strong>.</li>
+</ol>
+
+<h2 id="states">2. The CanNm state machine</h2>
+<figure class="figure" id="fig-15-1">
+<svg class="dg" viewBox="0 0 800 420" role="img" aria-label="CanNm state machine with network mode, prepare bus-sleep and bus-sleep">
+  <rect class="frame" x="220" y="20" width="420" height="272" rx="14"/>
+  <text class="s b" x="232" y="38">NETWORK MODE</text>
+  <text class="c xs" x="470" y="38">↺ Repeat Message Request (Rx bit or API) from NOS / RSS</text>
+  <rect class="hl" x="330" y="48" width="200" height="56" rx="12"/><text class="c b" x="430" y="70">Repeat Message</text><text class="c xs" x="430" y="88">NM PDUs sent · ≥ RepeatMessageTime</text>
+  <rect class="ecua" x="240" y="196" width="180" height="60" rx="12"/><text class="c b" x="330" y="220">Normal Operation</text><text class="c xs" x="330" y="238">NM PDUs sent cyclically</text>
+  <rect class="cdd" x="450" y="196" width="180" height="60" rx="12"/><text class="c b" x="540" y="220">Ready Sleep</text><text class="c xs" x="540" y="238">no NM Tx · waiting for silence</text>
+  <rect class="hw" x="20" y="330" width="150" height="60" rx="12"/><text class="c b" x="95" y="356">Bus-Sleep</text><text class="c xs" x="95" y="374">no communication</text>
+  <rect class="rte" x="330" y="330" width="200" height="60" rx="12"/><text class="c b" x="430" y="354">Prepare Bus-Sleep</text><text class="c xs" x="430" y="372">all Tx stopped · WaitBusSleepTime</text>
+  <!-- transitions -->
+  <path class="lnP" d="M95,328 V62 H328" marker-end="url(#arwP)"/><text class="xs b" x="102" y="190" style="fill:var(--d-nm-s)">NetworkRequest()</text><text class="xs b" x="102" y="203" style="fill:var(--d-nm-s)">or PassiveStartUp()</text>
+  <path class="ln" d="M370,104 L345,194" marker-end="url(#arw)"/><text class="xs" x="374" y="144">RptMsgTime over,</text><text class="xs" x="374" y="156">network requested</text>
+  <path class="ln" d="M490,104 L515,194" marker-end="url(#arw)"/><text class="xs" x="514" y="144">RptMsgTime over,</text><text class="xs" x="514" y="156">network released</text>
+  <path class="ln" d="M420,216 H448" marker-end="url(#arw)"/><text class="c xs" x="435" y="188">NetworkRelease()</text>
+  <path class="ln" d="M450,240 H422" marker-end="url(#arw)"/><text class="c xs" x="435" y="274">NetworkRequest()</text>
+  <path class="lnA dash" d="M262,196 C248,130 276,96 328,92" marker-end="url(#arwA)"/>
+  <path class="lnA dash" d="M612,196 C628,130 600,98 532,92" marker-end="url(#arwA)"/>
+  <path class="lnR" d="M520,256 L468,328" marker-end="url(#arwR)"/><text class="xs b" x="500" y="304" style="fill:var(--d-mcal-s)">NM-Timeout expired</text>
+  <path class="ln" d="M530,360 H700 V58 H534" marker-end="url(#arw)"/><text class="xs" x="706" y="200">NM PDU Rx</text><text class="xs" x="706" y="213">or Network-</text><text class="xs" x="706" y="226">Request()</text>
+  <path class="ln" d="M330,360 H172" marker-end="url(#arw)"/><text class="xs" x="182" y="352">WaitBusSleepTime over</text>
+  <path class="ln" d="M95,414 V392" marker-end="url(#arw)"/><text class="xs" x="102" y="410">CanNm_Init()</text>
+</svg>
+<figcaption><b>Figure 15.1 — CanNm state machine.</b> Network Mode contains three sub-states. In Bus-Sleep, a received NM PDU does <em>not</em> change the state by itself: CanNm reports <code>Nm_NetworkStartIndication()</code> and waits until ComM calls <code>PassiveStartUp</code> or <code>NetworkRequest</code>.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>State</th><th>NM PDU Tx</th><th>Application Tx</th><th>What the node is waiting for</th></tr></thead>
+<tbody>
+<tr><td><b>Bus-Sleep (BSM)</b></td><td>No</td><td>No</td><td>A network request, passive start-up (after wake-up) or NM PDU reception (→ indication)</td></tr>
+<tr><td><b>Repeat Message (RMS)</b></td><td>Yes (unless passive)</td><td>Yes</td><td><code>CanNmRepeatMessageTime</code> to expire — guarantees every node is seen on the bus for a while after startup</td></tr>
+<tr><td><b>Normal Operation (NOS)</b></td><td>Yes, every <code>CanNmMsgCycleTime</code></td><td>Yes</td><td><code>NetworkRelease()</code> from ComM, or a repeat message request</td></tr>
+<tr><td><b>Ready Sleep (RSS)</b></td><td>No</td><td>Yes</td><td>NM-Timeout expiry (cluster silent), new request, or repeat message request</td></tr>
+<tr><td><b>Prepare Bus-Sleep (PBSM)</b></td><td>No</td><td>No (ComM → SILENT)</td><td><code>CanNmWaitBusSleepTime</code> to let all nodes finish; NM PDU or request restarts the network</td></tr>
+</tbody></table></div>
+
+<h2 id="pdu">3. The NM PDU</h2>
+<figure class="figure" id="fig-15-2">
+<svg class="dg" viewBox="0 0 800 250" role="img" aria-label="CanNm NM PDU layout and control bit vector">
+  <g class="c xs b"><text x="85" y="22">Byte 0</text><text x="175" y="22">Byte 1</text><text x="265" y="22">Byte 2</text><text x="355" y="22">Byte 3</text><text x="445" y="22">Byte 4</text><text x="535" y="22">Byte 5</text><text x="625" y="22">Byte 6</text><text x="715" y="22">Byte 7</text></g>
+  <rect class="app" x="40" y="30" width="90" height="44"/><text class="c s b" x="85" y="50">Source</text><text class="c s b" x="85" y="64">Node ID</text>
+  <rect class="nm" x="130" y="30" width="90" height="44"/><text class="c s b" x="175" y="50">Control Bit</text><text class="c s b" x="175" y="64">Vector</text>
+  <rect class="hl" x="220" y="30" width="540" height="44"/><text class="c s b" x="490" y="50">User data</text><text class="c xs" x="490" y="64">OEM-specific (wake-up reason, …) or Partial Network info (PNC request bit vector)</text>
+  <g class="ln dash"><path d="M130,74 L40,118"/><path d="M220,74 L760,118"/></g>
+  <g class="c xs b"><text x="80" y="114">bit 7</text><text x="170" y="114">bit 6</text><text x="260" y="114">bit 5</text><text x="350" y="114">bit 4</text><text x="440" y="114">bit 3</text><text x="530" y="114">bit 2</text><text x="620" y="114">bit 1</text><text x="710" y="114">bit 0</text></g>
+  <rect class="n" x="40" y="122" width="90" height="52"/><text class="c xs" x="85" y="152">reserved</text>
+  <rect class="nm" x="130" y="122" width="90" height="52"/><text class="c xs b" x="175" y="144">PNI</text><text class="c xs" x="175" y="158">Partial Network</text><text class="c xs" x="175" y="170">Information</text>
+  <rect class="n" x="220" y="122" width="90" height="52"/><text class="c xs" x="265" y="144">reserved /</text><text class="c xs" x="265" y="158">PN Learning</text><text class="c xs" x="265" y="170">(newer rel.)</text>
+  <rect class="nm" x="310" y="122" width="90" height="52"/><text class="c xs b" x="355" y="144">AW</text><text class="c xs" x="355" y="158">Active</text><text class="c xs" x="355" y="170">Wake-up</text>
+  <rect class="nm" x="400" y="122" width="90" height="52"/><text class="c xs b" x="445" y="144">CSR</text><text class="c xs" x="445" y="158">Coordinator</text><text class="c xs" x="445" y="170">Sleep Ready</text>
+  <rect class="n" x="490" y="122" width="90" height="52"/><text class="c xs" x="535" y="152">reserved</text>
+  <rect class="n" x="580" y="122" width="90" height="52"/><text class="c xs" x="625" y="144">reserved /</text><text class="c xs" x="625" y="158">PN Shutdown</text><text class="c xs" x="625" y="170">(newer rel.)</text>
+  <rect class="nm" x="670" y="122" width="90" height="52"/><text class="c xs b" x="715" y="144">RMR</text><text class="c xs" x="715" y="158">Repeat Message</text><text class="c xs" x="715" y="170">Request</text>
+  <text class="xs" x="40" y="200">Example trace: ID 0x512  12 10 00 00 00 00 00 00  → node 0x12, CBV = 0x10 (Active Wake-up bit set), no user data</text>
+  <text class="xs" x="40" y="216">ID 0x50A  0A 01 …  → node 0x0A sets Repeat Message Request: all nodes go (back) to Repeat Message State</text>
+  <text class="xs" x="40" y="232">NID/CBV positions are configurable (CanNmPduNidPosition / CanNmPduCbvPosition: byte 0, byte 1 or off). Bit usage beyond RMR/CSR/AW/PNI depends on the release.</text>
+</svg>
+<figcaption><b>Figure 15.2 — NM PDU layout.</b> The CAN ID of an NM PDU is usually <code>base + node ID</code> (e.g. 0x500 + 0x12). Receivers accept the whole NM range in one BasicCAN object. The Active Wake-up bit tells others that this node woke the network actively — useful for diagnosing “who keeps waking my car?”.</figcaption>
+</figure>
+
+<h2 id="timers">4. Timers and parameters</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Meaning</th><th>Typical value</th></tr></thead>
+<tbody>
+<tr><td><code>CanNmMsgCycleTime</code></td><td>Period of NM PDUs in RMS/NOS</td><td>200 ms – 1 s</td></tr>
+<tr><td><code>CanNmMsgCycleOffset</code></td><td>Node-specific offset of the first NM PDU — spreads NM PDUs of different nodes</td><td>node-dependent</td></tr>
+<tr><td><code>CanNmTimeoutTime</code></td><td>NM-Timeout: silence on the cluster before PBSM (must be &gt; cycle time)</td><td>≈ 2–3 × cycle (e.g. 2 s)</td></tr>
+<tr><td><code>CanNmRepeatMessageTime</code></td><td>Minimum time in RMS after entering Network Mode</td><td>1–3 s</td></tr>
+<tr><td><code>CanNmWaitBusSleepTime</code></td><td>Time in PBSM before Bus-Sleep — lets all nodes empty their Tx queues</td><td>1–2 s</td></tr>
+<tr><td><code>CanNmImmediateNmTransmissions</code> / <code>CanNmImmediateNmCycleTime</code></td><td>Number and fast period of NM PDUs right after an active wake-up</td><td>e.g. 5 × 20 ms</td></tr>
+<tr><td><code>CanNmRemoteSleepIndTime</code></td><td>In NOS: if no other node sent NM PDUs for this time → <code>Nm_RemoteSleepIndication()</code></td><td>≥ cycle time</td></tr>
+<tr><td><code>CanNmMsgReducedTime</code></td><td>Bus-load reduction: reduced cycle used after receiving others' NM PDUs</td><td>&lt; cycle time</td></tr>
+<tr><td><code>CanNmMsgTimeoutTime</code></td><td>Tx confirmation timeout of an NM PDU → <code>Nm_TxTimeoutException()</code></td><td>&lt; cycle time</td></tr>
+</tbody></table></div>
+<div class="callout warn"><div class="callout-title">Timer consistency across the cluster</div>
+<p><code>CanNmTimeoutTime</code> and <code>CanNmWaitBusSleepTime</code> must be identical on all nodes of a cluster — they are defined by the OEM's NM specification. A node with a shorter NM-Timeout goes to PBSM earlier, stops its application frames, and other nodes report timeouts. Also ensure every timer is a multiple of <code>CanNm_MainFunction</code>'s period.</p></div>
+
+<h2 id="timing">5. A complete timing example</h2>
+<figure class="figure" id="fig-15-3">
+<svg class="dg" viewBox="0 0 800 340" role="img" aria-label="Timing diagram of two nodes going through CanNm states to bus sleep">
+  <g class="s b"><text x="10" y="52">Node A request</text><text x="10" y="92">Node A NM Tx</text><text x="10" y="132">Node B NM Tx</text><text x="10" y="180">Node A state</text><text x="10" y="222">A: NM-Timeout</text><text x="10" y="260">A: WaitBusSleep</text></g>
+  <g class="lnR dash"><line x1="290" y1="24" x2="290" y2="276"/><line x1="355" y1="36" x2="355" y2="276"/><line x1="555" y1="24" x2="555" y2="276"/><line x1="705" y1="24" x2="705" y2="276"/></g>
+  <g class="c xs b" style="fill:var(--d-mcal-s)"><text x="290" y="18">A releases</text><text x="370" y="30">last NM PDU (B)</text><text x="555" y="18">→ PBSM</text><text x="705" y="18">→ Bus-Sleep</text></g>
+  <rect class="nm" x="130" y="40" width="160" height="18"/><text class="c xs b" x="210" y="53">requested</text>
+  <rect class="n" x="290" y="40" width="500" height="18"/><text class="c xs" x="420" y="53">released</text>
+  <g class="app"><rect x="127" y="76" width="6" height="22"/><rect x="177" y="76" width="6" height="22"/><rect x="227" y="76" width="6" height="22"/><rect x="277" y="76" width="6" height="22"/></g>
+  <g class="ecua"><rect x="152" y="116" width="6" height="22"/><rect x="202" y="116" width="6" height="22"/><rect x="252" y="116" width="6" height="22"/><rect x="302" y="116" width="6" height="22"/><rect x="352" y="116" width="6" height="22"/></g>
+  <text class="xs" x="390" y="132">B releases at 2.5 s → no more NM PDUs</text>
+  <rect class="hl" x="130" y="166" width="150" height="22"/><text class="c xs b" x="205" y="181">Repeat Message</text>
+  <rect class="ecua" x="280" y="166" width="10" height="22"/>
+  <rect class="cdd" x="290" y="166" width="265" height="22"/><text class="c xs b" x="422" y="181">Ready Sleep (listening)</text>
+  <rect class="rte" x="555" y="166" width="150" height="22"/><text class="c xs b" x="630" y="181">Prepare Bus-Sleep</text>
+  <rect class="hw" x="705" y="166" width="85" height="22"/><text class="c xs b" x="747" y="181">Bus-Sleep</text>
+  <text class="xs" x="262" y="160">NOS</text>
+  <g class="fillA"><circle cx="130" cy="216" r="3"/><circle cx="155" cy="216" r="3"/><circle cx="180" cy="216" r="3"/><circle cx="205" cy="216" r="3"/><circle cx="230" cy="216" r="3"/><circle cx="255" cy="216" r="3"/><circle cx="280" cy="216" r="3"/><circle cx="305" cy="216" r="3"/><circle cx="355" cy="216" r="3"/></g>
+  <text class="xs" x="140" y="236">restart on every NM PDU Tx/Rx</text>
+  <rect class="mcal" x="355" y="208" width="200" height="16" opacity=".85"/><text class="c xs b w" x="455" y="220">NM-Timeout 2.0 s</text>
+  <rect class="svc" x="555" y="248" width="150" height="16"/><text class="c xs b" x="630" y="260">1.5 s</text>
+  <path class="ln" d="M130,296 H790" marker-end="url(#arw)"/>
+  <g class="ln"><line x1="130" y1="292" x2="130" y2="300"/><line x1="230" y1="292" x2="230" y2="300"/><line x1="330" y1="292" x2="330" y2="300"/><line x1="430" y1="292" x2="430" y2="300"/><line x1="530" y1="292" x2="530" y2="300"/><line x1="630" y1="292" x2="630" y2="300"/><line x1="730" y1="292" x2="730" y2="300"/></g>
+  <g class="c xs"><text x="130" y="314">0 s</text><text x="230" y="314">1</text><text x="330" y="314">2</text><text x="430" y="314">3</text><text x="530" y="314">4</text><text x="630" y="314">5</text><text x="730" y="314">6 s</text></g>
+  <text class="xs" x="130" y="334">Cycle 0.5 s · RepeatMessageTime 1.5 s · NM-Timeout 2.0 s · WaitBusSleepTime 1.5 s (immediate transmissions omitted)</text>
+</svg>
+<figcaption><b>Figure 15.3 — Two nodes, one cluster.</b> Node A releases at 1.6 s and stops sending, but Node B still needs the bus until 2.5 s. A's NM-Timeout keeps being restarted by B's NM PDUs, so A stays awake in Ready Sleep. Only 2 s after the <em>last</em> NM PDU on the bus do both nodes enter Prepare Bus-Sleep together, and 1.5 s later the bus sleeps.</figcaption>
+</figure>
+
+<h2 id="features">6. Optional features you'll configure</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Feature</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>Passive mode</b> (<code>CanNmPassiveModeEnabled</code>)</td><td>Node never sends NM PDUs; it only follows the cluster. Cannot keep the bus awake.</td></tr>
+<tr><td><b>Immediate NM transmission</b></td><td>After an active wake-up, send several NM PDUs quickly so other nodes wake fast.</td></tr>
+<tr><td><b>Repeat Message Request</b> (<code>CanNm_RepeatMessageRequest</code>, RMR bit)</td><td>Forces all nodes into RMS — used for node detection (who's present?).</td></tr>
+<tr><td><b>Node detection / Node ID</b></td><td>Include source node ID in PDUs; <code>CanNm_GetNodeIdentifier()</code> gives the last sender.</td></tr>
+<tr><td><b>User data</b> (<code>CanNm_SetUserData</code>)</td><td>OEM-specific bytes (wake-up reason, stay-awake reasons) — often via a COM PDU mapped into NM user data.</td></tr>
+<tr><td><b>Remote sleep indication</b></td><td>Tells the application that all <em>other</em> nodes are ready to sleep (only we keep the bus up).</td></tr>
+<tr><td><b>Bus-load reduction</b></td><td>On reception of an NM PDU, nodes reset their cycle timer to a reduced value, so typically only the two lowest-ID nodes keep sending.</td></tr>
+<tr><td><b>Communication control</b> (<code>CanNm_DisableCommunication</code>)</td><td>Stops NM PDU transmission (UDS 0x28 with NM messages) without leaving Network Mode.</td></tr>
+<tr><td><b>Car wake-up</b> (CWU bit in user data)</td><td>Vehicle-wide wake-up indication used by gateways.</td></tr>
+<tr><td><b>Partial networking</b> (<code>CanNmPnEnabled</code>)</td><td>PN filtering of NM PDUs, EIRA/ERA aggregation — <a href="17-partial-networking.html">Chapter 17</a>.</td></tr>
+</tbody></table></div>
+
+<h2 id="nm-if">7. The Nm interface (generic NM)</h2>
+<p>ComM never calls CanNm directly. It calls the bus-independent <strong>Nm</strong> module with a <em>channel</em> handle; Nm dispatches to CanNm, FrNm, UdpNm, J1939Nm or a CDD-based “generic” NM, and forwards their callbacks to ComM (and optionally to BswM/RTE via state change notifications).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Direction</th><th>APIs</th></tr></thead>
+<tbody>
+<tr><td>ComM → Nm → BusNm</td><td><code>Nm_NetworkRequest</code>, <code>Nm_NetworkRelease</code>, <code>Nm_PassiveStartUp</code>, <code>Nm_DisableCommunication</code>, <code>Nm_EnableCommunication</code>, <code>Nm_RepeatMessageRequest</code>, <code>Nm_GetState</code>, <code>Nm_SetUserData</code></td></tr>
+<tr><td>BusNm → Nm → ComM</td><td><code>Nm_NetworkStartIndication</code>, <code>Nm_NetworkMode</code>, <code>Nm_PrepareBusSleepMode</code>, <code>Nm_BusSleepMode</code>, <code>Nm_RemoteSleepIndication</code> / <code>…Cancellation</code>, <code>Nm_RepeatMessageIndication</code>, <code>Nm_TxTimeoutException</code>, <code>Nm_CarWakeUpIndication</code>, <code>Nm_StateChangeNotification</code>, <code>Nm_SynchronizationPoint</code></td></tr>
+</tbody></table></div>
+
+<h3 id="coordinator">NM coordinator (gateways)</h3>
+<p>A gateway connected to several clusters must not let one cluster sleep while another still needs data routed through it. With <code>NmCoordinatorSupportEnabled</code>, the Nm module:</p>
+<ul>
+  <li>keeps all coordinated clusters awake as long as any of them is requested (by local users or by other nodes);</li>
+  <li>when all are ready to sleep, releases them so that they reach Bus-Sleep <strong>simultaneously</strong> (using <code>NmGlobalCoordinatorTime</code> and, on CAN, the <strong>Coordinator Sleep Ready</strong> CBV bit to synchronize with other coordinators on the same cluster);</li>
+  <li>can act as <strong>sleep master</strong> on a channel (<code>NmChannelSleepMaster</code>) — e.g. for LIN, where it directly decides sleep.</li>
+</ul>
+
+<h2 id="code">8. Putting it together — a passive wake-up in code order</h2>
+<pre data-lang="c"><code>/* 1. CAN frame wakes the transceiver; ECU boots; EcuM validates the wake-up        */
+EcuM_ValidateWakeupEvent(ECUM_WKSOURCE_CAN_BODY);
+/* 2. EcuM informs ComM                                                             */
+ComM_EcuM_WakeUpIndication(ComMConf_ComMChannel_CAN_Body);
+/* 3. ComM: NO_COM -&gt; FULL_COM_READY_SLEEP, asks the bus SM for full communication  */
+CanSM_RequestComMode(ComMConf_ComMChannel_CAN_Body, COMM_FULL_COMMUNICATION);
+/*    ... CanSM starts controller + transceiver, sets CanIf PDU mode ONLINE ...      */
+ComM_BusSM_ModeIndication(ComMConf_ComMChannel_CAN_Body, COMM_FULL_COMMUNICATION);
+/* 4. ComM starts NM without own request                                            */
+Nm_PassiveStartUp(NmConf_NmChannelConfig_CAN_Body);  /* -&gt; CanNm_PassiveStartUp()   */
+/* 5. CanNm: Bus-Sleep -&gt; Repeat Message; Nm_NetworkMode() -&gt; ComM_Nm_NetworkMode()  */
+/* 6. BswM sees FULL_COM and starts the COM I-PDU groups of CAN_Body                 */
+/* 7. If an SWC now requests the network: ComM -&gt; Nm_NetworkRequest() -&gt; CanNm sends */</code></pre>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why must every node stay at least <code>CanNmRepeatMessageTime</code> in Repeat Message State?</summary><div><p>It guarantees that every node that joins the network is visible on the bus (sends NM PDUs) for a minimum time — enabling node detection and making sure a briefly-awake node doesn't drop out before others notice it.</p></div></details>
+  <details><summary>In Ready Sleep, a node receives an NM PDU. What happens?</summary><div><p>It restarts its NM-Timeout timer and stays in Ready Sleep. Only a received Repeat Message Request bit (or local request) changes the state.</p></div></details>
+  <details><summary>During Prepare Bus-Sleep, a node receives an NM PDU. What happens?</summary><div><p>It returns to Network Mode (Repeat Message State) and notifies <code>Nm_NetworkMode()</code>; ComM goes back to FULL communication — the network restarts.</p></div></details>
+  <details><summary>Decode: ID 0x51B, data <code>1B 11 00 00 00 00 00 00</code>.</summary><div><p>Source node 0x1B; CBV 0x11 = Active Wake-up bit (bit 4) + Repeat Message Request (bit 0). Node 0x1B woke the network actively and asks all nodes to enter Repeat Message State.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>States: Bus-Sleep → Network Mode (Repeat Message → Normal Operation ↔ Ready Sleep) → Prepare Bus-Sleep → Bus-Sleep.</li>
+    <li>NM PDU = Source Node ID + Control Bit Vector + user data; RMR, CSR, AW and PNI are the bits to know.</li>
+    <li>NM-Timeout and WaitBusSleepTime must be identical across the cluster.</li>
+    <li>The Nm interface abstracts bus NMs for ComM and coordinates multiple clusters on gateways.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

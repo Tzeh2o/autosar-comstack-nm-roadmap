@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 · Advanced: IpduM, SecOC, E2E, LdCom — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Advanced AUTOSAR communication: I-PDU multiplexing and container PDUs, Secure Onboard Communication (SecOC), End-to-End protection, LdCom and transformers.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="12">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 12</span> Phase 2 · Communication Stack</div>
+  <h1>Advanced: IpduM, SecOC, E2E, LdCom &amp; Transformers</h1>
+  <p class="lead">Modern vehicles pack more data into bigger frames, protect safety-relevant signals against corruption and security-relevant ones against attackers. These modules sit around COM and PduR and appear in almost every new OEM project.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Advanced</b></span>
+    <span class="meta">⏱ <b>6–10 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 08–09</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain multiplexed I-PDUs and container PDUs</li>
+    <li>Describe a SecOC secured PDU: payload, freshness, MAC</li>
+    <li>Compare E2E (safety) and SecOC (security)</li>
+    <li>Name common E2E profiles and what they detect</li>
+    <li>Know when LdCom is used instead of COM</li>
+    <li>Follow a transformer chain from SWC to PDU</li>
+  </ul>
+</div>
+
+<h2 id="ipdum">1. IpduM — I-PDU Multiplexer</h2>
+<p>IpduM sits <em>both above and below</em> PduR: PduR hands it PDUs from COM, IpduM combines them, and gives the result back to PduR for the bus. It supports two concepts:</p>
+<h3 id="mux">Multiplexed I-PDUs</h3>
+<p>One frame layout with a <strong>static part</strong> (always present) and a <strong>dynamic part</strong> whose content depends on a <strong>selector field</strong>. Example: byte 0 = selector; selector 1 → bytes 1–7 carry tyre pressures, selector 2 → tyre temperatures. Same CAN ID, alternating content.</p>
+<h3 id="container">Container I-PDUs</h3>
+<p>Several small, independent <em>contained</em> I-PDUs are packed into one large frame (CAN FD 64 bytes, FlexRay, Ethernet), each preceded by a header with its ID and length. This saves CAN IDs and bus overhead when migrating classic CAN frames onto CAN FD.</p>
+
+<figure class="figure" id="fig-12-1">
+<svg class="dg" viewBox="0 0 780 190" role="img" aria-label="Layout of a container PDU with three contained PDUs">
+  <text class="s b" x="30" y="20">Container I-PDU in a 64-byte CAN FD frame (short headers)</text>
+  <rect class="rte" x="30" y="32" width="45" height="48"/><text class="c xs b" x="52" y="52">Hdr</text><text class="c xs" x="52" y="66">A</text>
+  <rect class="app" x="75" y="32" width="90" height="48"/><text class="c s b" x="120" y="54">PDU A</text><text class="c xs" x="120" y="70">8 bytes</text>
+  <rect class="rte" x="165" y="32" width="45" height="48"/><text class="c xs b" x="187" y="52">Hdr</text><text class="c xs" x="187" y="66">B</text>
+  <rect class="ecua" x="210" y="32" width="135" height="48"/><text class="c s b" x="277" y="54">PDU B</text><text class="c xs" x="277" y="70">12 bytes</text>
+  <rect class="rte" x="345" y="32" width="45" height="48"/><text class="c xs b" x="367" y="52">Hdr</text><text class="c xs" x="367" y="66">C</text>
+  <rect class="svc" x="390" y="32" width="45" height="48"/><text class="c xs b" x="412" y="52">PDU C</text><text class="c xs" x="412" y="66">4 B</text>
+  <rect class="n" x="435" y="32" width="315" height="48"/><text class="c s" x="592" y="60" style="fill:var(--d-muted)">unused (padding) — room for more contained PDUs</text>
+  <path class="ln" d="M30,92 V100 H75 V92"/><text class="xs" x="30" y="116">short header (4 bytes) = 3-byte header ID + 1-byte length</text>
+  <text class="xs" x="30" y="132">long header (8 bytes) = 4-byte ID + 4-byte length (for large containers, e.g. Ethernet)</text>
+  <text class="s b" x="30" y="160">Transmission triggers:</text><text class="s" x="170" y="160">container full (size threshold) · timeout since first contained PDU ·</text>
+  <text class="s" x="170" y="176">a contained PDU marked as “trigger” · receiver unpacks by header ID (dynamic) or fixed position (static)</text>
+</svg>
+<figcaption><b>Figure 12.1 — Container PDU.</b> Each contained PDU keeps its own identity end-to-end: COM on the receiver gets PDU A, B and C separately, as if they had been sent in separate frames.</figcaption>
+</figure>
+
+<h2 id="secoc">2. SecOC — Secure Onboard Communication</h2>
+<p>CAN has no built-in security: any node (or an attacker plugged into the OBD port) can send any ID. <strong>SecOC</strong> adds <strong>authenticity</strong> and <strong>freshness</strong>: the receiver can verify that a PDU was created by a holder of the shared key and is not a replay of an old message.</p>
+
+<figure class="figure" id="fig-12-2">
+<svg class="dg" viewBox="0 0 780 240" role="img" aria-label="SecOC secured PDU layout and processing path">
+  <text class="s b" x="40" y="20">Secured I-PDU</text>
+  <rect class="app" x="40" y="30" width="400" height="44"/><text class="c b" x="240" y="50">Authentic I-PDU</text><text class="c xs" x="240" y="66">original payload from COM (e.g. 8 bytes)</text>
+  <rect class="cdd" x="440" y="30" width="100" height="44"/><text class="c s b" x="490" y="50">Freshness</text><text class="c xs" x="490" y="66">truncated, e.g. 8 bit</text>
+  <rect class="mcal" x="540" y="30" width="200" height="44"/><text class="c b" x="640" y="50">MAC</text><text class="c xs" x="640" y="66">truncated, e.g. 24 bit (CMAC/AES-128)</text>
+  <rect class="svc" x="30" y="130" width="90" height="40" rx="6"/><text class="c b" x="75" y="155">COM</text>
+  <rect class="hl" x="150" y="130" width="90" height="40" rx="6"/><text class="c b" x="195" y="155">PduR</text>
+  <rect class="svc" x="270" y="124" width="140" height="52" rx="8"/><text class="c b" x="340" y="146">SecOC</text><text class="c xs" x="340" y="162">authenticate / verify</text>
+  <rect class="hl" x="440" y="130" width="90" height="40" rx="6"/><text class="c b" x="485" y="155">PduR</text>
+  <rect class="ecua" x="560" y="130" width="90" height="40" rx="6"/><text class="c b" x="605" y="155">CanIf</text>
+  <rect class="hw" x="680" y="130" width="80" height="40" rx="6"/><text class="c b" x="720" y="155">bus</text>
+  <rect class="svc" x="220" y="196" width="110" height="36" rx="6"/><text class="c s b" x="275" y="212">Csm / CryIf</text><text class="c xs" x="275" y="225">MAC generate/verify</text>
+  <rect class="cdd" x="350" y="196" width="110" height="36" rx="6"/><text class="c s b" x="405" y="212">FvM (OEM)</text><text class="c xs" x="405" y="225">freshness values</text>
+  <g class="ln"><path d="M120,150 H148" marker-end="url(#arw)"/><path d="M240,150 H268" marker-end="url(#arw)"/><path d="M410,150 H438" marker-end="url(#arw)"/><path d="M530,150 H558" marker-end="url(#arw)"/><path d="M650,150 H678" marker-end="url(#arw)"/><path d="M300,176 V194" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M380,176 V194" marker-start="url(#arw)" marker-end="url(#arw)"/></g>
+  <text class="c xs" x="400" y="110">Tx shown; on Rx the receiver rebuilds the full freshness, recomputes the MAC and forwards the authentic I-PDU only if it matches</text>
+</svg>
+<figcaption><b>Figure 12.2 — SecOC.</b> The MAC is computed over Data ID + authentic payload + full freshness value; only truncated freshness and MAC bits are transmitted to save bandwidth. Freshness value management (counters, synchronized time) is OEM-specific and supplied by a Freshness Value Manager.</figcaption>
+</figure>
+
+<h2 id="e2e">3. E2E — End-to-End protection</h2>
+<p>Functional safety (ISO 26262) requires detecting communication faults between a sending and a receiving SWC — regardless of what happens in between (ComStack bugs, bit flips, gateway errors). The <strong>E2E library</strong> adds a <strong>CRC</strong>, a <strong>sequence counter</strong> and a <strong>Data ID</strong> to the data. The receiver checks them and reports a status (<code>OK</code>, <code>REPEATED</code>, <code>WRONGSEQUENCE</code>, <code>ERROR</code>, <code>NODATA</code>…).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Fault</th><th>Detected by</th></tr></thead>
+<tbody>
+<tr><td>Corruption (bit flips)</td><td>CRC</td></tr>
+<tr><td>Repetition, loss, wrong order</td><td>Sequence counter</td></tr>
+<tr><td>Delay / no data</td><td>Counter + timeout supervision on the receiver</td></tr>
+<tr><td>Masquerade / mis-routing (data reaching the wrong receiver)</td><td>Data ID included in CRC</td></tr>
+</tbody></table></div>
+<div class="table-wrap"><table>
+<thead><tr><th>Profile</th><th>CRC</th><th>Counter</th><th>Typical use</th></tr></thead>
+<tbody>
+<tr><td>P01 / P11</td><td>CRC-8 (SAE J1850)</td><td>4 bit</td><td>Classic CAN, small signals groups</td></tr>
+<tr><td>P02 / P22</td><td>CRC-8H2F</td><td>4 bit</td><td>Classic CAN with Data ID list per counter value</td></tr>
+<tr><td>P05</td><td>CRC-16</td><td>8 bit</td><td>CAN / CAN FD</td></tr>
+<tr><td>P04 / P07</td><td>CRC-32 / CRC-64</td><td>16 / 32 bit</td><td>Large data, Ethernet, SOME/IP</td></tr>
+</tbody></table></div>
+
+<div class="table-wrap"><table>
+<thead><tr><th></th><th>E2E</th><th>SecOC</th></tr></thead>
+<tbody>
+<tr><td>Goal</td><td><b>Safety</b> — detect random/systematic faults</td><td><b>Security</b> — detect intentional manipulation</td></tr>
+<tr><td>Mechanism</td><td>CRC + counter (no secret)</td><td>Cryptographic MAC with secret key + freshness</td></tr>
+<tr><td>Endpoints</td><td>SWC ↔ SWC (end-to-end)</td><td>BSW ↔ BSW (SecOC on each ECU)</td></tr>
+<tr><td>Can an attacker forge it?</td><td>Yes (algorithms are public)</td><td>No (without the key)</td></tr>
+</tbody></table></div>
+
+<h2 id="ldcom">4. LdCom — Large Data COM</h2>
+<p>LdCom is a lightweight alternative to COM for cases where COM's signal packing is unnecessary: one <em>signal</em> = one whole PDU (byte array), no transmission modes, no filters. Typical when data is already serialized (SOME/IP, transformers) or very large (TP). The RTE calls <code>LdCom_Transmit</code> directly; PduR treats LdCom like any upper module.</p>
+
+<h2 id="transformers">5. Transformers</h2>
+<p>Transformers are RTE-side functions that convert structured data into a byte array (and back) before COM/LdCom sees it. They form a <strong>chain</strong>:</p>
+<figure class="figure" id="fig-12-3">
+<svg class="dg" viewBox="0 0 780 150" role="img" aria-label="Transformer chain from SWC to the bus">
+  <rect class="app" x="10" y="40" width="100" height="56" rx="8"/><text class="c b" x="60" y="64">SWC</text><text class="c xs" x="60" y="80">struct data</text>
+  <rect class="frame" x="130" y="22" width="300" height="94" rx="10"/><text class="c xs b" x="280" y="38">RTE transformer chain</text>
+  <rect class="rte" x="145" y="48" width="130" height="56" rx="8"/><text class="c s b" x="210" y="70">SomeIpXf / ComXf</text><text class="c xs" x="210" y="86">serialize</text>
+  <rect class="rte" x="290" y="48" width="125" height="56" rx="8"/><text class="c s b" x="352" y="70">E2EXf</text><text class="c xs" x="352" y="86">add CRC + counter</text>
+  <rect class="svc" x="450" y="40" width="110" height="56" rx="8"/><text class="c s b" x="505" y="64">COM / LdCom</text><text class="c xs" x="505" y="80">byte-array signal</text>
+  <rect class="hl" x="580" y="40" width="80" height="56" rx="8"/><text class="c b" x="620" y="72">PduR</text>
+  <rect class="hw" x="680" y="40" width="90" height="56" rx="8"/><text class="c b" x="725" y="72">bus</text>
+  <g class="ln"><path d="M110,68 H143" marker-end="url(#arw)"/><path d="M275,76 H288" marker-end="url(#arw)"/><path d="M430,68 H448" marker-end="url(#arw)"/><path d="M560,68 H578" marker-end="url(#arw)"/><path d="M660,68 H678" marker-end="url(#arw)"/></g>
+  <text class="c xs" x="390" y="140">Receiver runs the chain in reverse: E2E check → deserialize → SWC gets the struct plus an E2E status</text>
+</svg>
+<figcaption><b>Figure 12.3 — Transformer chain (Tx direction).</b> The SWC sends a complex data type; the RTE serializes it and applies E2E protection; COM or LdCom only sees an opaque byte array (<code>UINT8_N</code> / <code>UINT8_DYN</code>).</figcaption>
+</figure>
+
+<h2 id="others">6. Other modules you may meet</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Module</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><b>J1939Tp / J1939Nm / J1939Rm / J1939Dcm</b></td><td>SAE J1939 (trucks, off-highway): BAM/CMDT transport, address claiming, request manager, J1939 diagnostics</td></tr>
+<tr><td><b>Xcp</b></td><td>Measurement &amp; calibration over CAN/Ethernet (ASAM XCP) — used with INCA/CANape</td></tr>
+<tr><td><b>CanTSyn / EthTSyn / StbM</b></td><td>Global time synchronization over CAN / Ethernet, Synchronized Time-Base Manager</td></tr>
+<tr><td><b>Dlt</b></td><td>Diagnostic Log and Trace over the network</td></tr>
+<tr><td><b>CanXL / FlexCAN drivers</b></td><td>Newer releases add CAN XL support in Can/CanIf</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>Why does SecOC transmit only truncated freshness and MAC values?</summary><div><p>Bandwidth: a classic CAN frame has only 8 bytes. The receiver reconstructs the full freshness value from its own state, and a 24–64 bit truncated MAC is considered sufficient given the short validity of each message.</p></div></details>
+  <details><summary>Does E2E protect against an attacker?</summary><div><p>No. E2E algorithms and Data IDs are not secret; an attacker can compute valid CRCs. E2E targets faults; SecOC targets attacks. Many signals use both.</p></div></details>
+  <details><summary>What advantage do container PDUs bring when moving to CAN FD?</summary><div><p>Existing small PDUs can be kept unchanged (same layout and IDs on the PDU level) while being transmitted together in one large frame, reducing frame overhead and CAN ID usage.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>IpduM: multiplexed PDUs (selector) and container PDUs (headers) — loops through PduR.</li>
+    <li>SecOC: authenticity + freshness via MAC and Csm; FvM is OEM-specific.</li>
+    <li>E2E: CRC + counter + Data ID for safety; complements, not replaces, SecOC.</li>
+    <li>LdCom and transformers carry serialized byte arrays instead of packed signals.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

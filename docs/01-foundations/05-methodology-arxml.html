@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 · Methodology, ARXML &amp; Tools — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR methodology, ARXML, ECU extract, ECU configuration and the tools used to configure the communication stack.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="05">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 05</span> Phase 1 · Foundations</div>
+  <h1>Methodology, ARXML &amp; Tools</h1>
+  <p class="lead">How an OEM's network database becomes C configuration tables in your ECU: the AUTOSAR methodology, the ARXML data model behind signals, PDUs and frames, and the tools you will use every day.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Beginner → Intermediate</b></span>
+    <span class="meta">⏱ <b>5–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 02–04</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Describe the methodology from system design to binary</li>
+    <li>Explain System Description, ECU Extract and ECUC values</li>
+    <li>Navigate the signal → PDU → frame data model</li>
+    <li>Read basic ARXML snippets</li>
+    <li>Distinguish parameter definitions from values</li>
+    <li>Name the common configuration and bus tools</li>
+  </ul>
+</div>
+
+<h2 id="method">1. The AUTOSAR methodology</h2>
+<p>The methodology describes <em>which artefacts</em> are exchanged and <em>which activities</em> transform them. It is not a process you must follow literally, but every toolchain is built around it.</p>
+
+<figure class="figure" id="fig-5-1">
+<svg class="dg" viewBox="0 0 800 310" role="img" aria-label="AUTOSAR methodology workflow from system description to ECU binary">
+  <text class="s b" x="20" y="20">OEM (system level)</text><text class="s b" x="510" y="20">Tier-1 (ECU level)</text>
+  <line class="grid" x1="490" y1="10" x2="490" y2="120" style="stroke-dasharray:4 4"/>
+  <rect class="n" x="20" y="44" width="140" height="64" rx="3"/><path class="fillL" d="M148,44 L160,56 L148,56 z" opacity=".5"/>
+  <text class="c b" x="90" y="64">Inputs</text><text class="c xs" x="90" y="80">SWC descriptions</text><text class="c xs" x="90" y="94">network DB (DBC/LDF)</text>
+  <rect class="app" x="190" y="48" width="130" height="56" rx="28"/><text class="c b" x="255" y="72">System</text><text class="c b" x="255" y="88">configuration</text>
+  <rect class="n" x="350" y="44" width="130" height="64" rx="3"/><text class="c b" x="415" y="70">System</text><text class="c b" x="415" y="86">Description</text><text class="c xs" x="415" y="100">.arxml</text>
+  <rect class="app" x="510" y="48" width="120" height="56" rx="28"/><text class="c b" x="570" y="72">ECU</text><text class="c b" x="570" y="88">extraction</text>
+  <rect class="n" x="660" y="44" width="120" height="64" rx="3"/><text class="c b" x="720" y="70">ECU Extract</text><text class="c xs" x="720" y="86">one ECU's view</text><text class="c xs" x="720" y="100">.arxml</text>
+  <g class="ln"><path d="M160,76 H188" marker-end="url(#arw)"/><path d="M320,76 H348" marker-end="url(#arw)"/><path d="M480,76 H508" marker-end="url(#arw)"/><path d="M630,76 H658" marker-end="url(#arw)"/><path d="M720,108 V166" marker-end="url(#arw)"/></g>
+  <rect class="app" x="660" y="170" width="120" height="56" rx="28"/><text class="c b" x="720" y="194">ECU</text><text class="c b" x="720" y="210">configuration</text>
+  <rect class="n" x="510" y="166" width="120" height="64" rx="3"/><text class="c b" x="570" y="192">ECUC values</text><text class="c xs" x="570" y="208">BSW · RTE · OS</text><text class="c xs" x="570" y="222">.arxml</text>
+  <rect class="app" x="350" y="170" width="130" height="56" rx="28"/><text class="c b" x="415" y="194">Generate</text><text class="c xs" x="415" y="210">RTE + BSW generators</text>
+  <rect class="n" x="190" y="166" width="130" height="64" rx="3"/><text class="c b" x="255" y="192">Generated C</text><text class="c xs" x="255" y="208">*_Cfg.c/h, *_PBcfg.c</text><text class="c xs" x="255" y="222">Rte.c, Os_Cfg.c</text>
+  <rect class="app" x="20" y="170" width="140" height="56" rx="28"/><text class="c b" x="90" y="194">Compile</text><text class="c b" x="90" y="210">&amp; link</text>
+  <g class="ln"><path d="M660,198 H632" marker-end="url(#arw)"/><path d="M510,198 H482" marker-end="url(#arw)"/><path d="M350,198 H322" marker-end="url(#arw)"/><path d="M190,198 H162" marker-end="url(#arw)"/><path d="M90,226 V256" marker-end="url(#arw)"/><path d="M200,262 L150,230" marker-end="url(#arw)"/></g>
+  <rect class="hl" x="20" y="258" width="140" height="44" rx="3"/><text class="c b" x="90" y="278">ECU binary</text><text class="c xs" x="90" y="293">.hex / .elf</text>
+  <rect class="n" x="190" y="258" width="200" height="44" rx="3"/><text class="c b" x="290" y="278">Static code</text><text class="c xs" x="290" y="293">BSW vendor modules · SWC .c files</text>
+</svg>
+<figcaption><b>Figure 5.1 — AUTOSAR methodology (simplified).</b> Rectangles are artefacts (mostly ARXML files), pills are activities performed with tools. ComStack configuration starts with the ECU Extract: all frames, PDUs and signals this ECU sends or receives.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Artefact</th><th>Contains</th><th>Created by</th></tr></thead>
+<tbody>
+<tr><td><b>SWC Description</b></td><td>Ports, interfaces, data types, internal behaviour of components</td><td>SWC developer (OEM or Tier-1)</td></tr>
+<tr><td><b>System Description</b></td><td>All ECUs, network topology, clusters, frames, PDUs, signals, SWC-to-ECU mapping, data mapping</td><td>OEM system/network team</td></tr>
+<tr><td><b>ECU Extract</b></td><td>The subset of the System Description relevant to one ECU</td><td>OEM tool or Tier-1 tool (extracted)</td></tr>
+<tr><td><b>ECU Configuration (ECUC values)</b></td><td>Concrete parameter values for every BSW module, RTE and OS</td><td>Tier-1 integrator (partly derived automatically)</td></tr>
+<tr><td><b>BSW Module Description (BSWMD)</b></td><td>Parameter definitions, main functions, exclusive areas of a BSW module</td><td>BSW vendor</td></tr>
+</tbody></table></div>
+
+<h2 id="arxml">2. ARXML — the exchange format</h2>
+<p><strong>ARXML</strong> is XML following the AUTOSAR schema (XSD). Elements live in <code>AR-PACKAGE</code>s and are identified by a <code>SHORT-NAME</code>; other elements refer to them by path (e.g. <code>/Signals/VehicleSpeed</code>). Files are big — an ECU extract can easily exceed 50 MB — so you will mostly look at them through tools, but you must be able to read them when tools disagree.</p>
+<pre data-lang="arxml"><code>&lt;I-SIGNAL&gt;
+  &lt;SHORT-NAME&gt;VehicleSpeed&lt;/SHORT-NAME&gt;
+  &lt;DATA-TYPE-POLICY&gt;LEGACY&lt;/DATA-TYPE-POLICY&gt;
+  &lt;INIT-VALUE&gt;&lt;NUMERICAL-VALUE-SPECIFICATION&gt;&lt;VALUE&gt;0&lt;/VALUE&gt;&lt;/NUMERICAL-VALUE-SPECIFICATION&gt;&lt;/INIT-VALUE&gt;
+  &lt;LENGTH&gt;16&lt;/LENGTH&gt;
+  &lt;SYSTEM-SIGNAL-REF DEST="SYSTEM-SIGNAL"&gt;/SystemSignals/VehicleSpeed&lt;/SYSTEM-SIGNAL-REF&gt;
+&lt;/I-SIGNAL&gt;
+
+&lt;I-SIGNAL-I-PDU&gt;
+  &lt;SHORT-NAME&gt;ESP_Status&lt;/SHORT-NAME&gt;
+  &lt;LENGTH&gt;8&lt;/LENGTH&gt;
+  &lt;I-PDU-TIMING-SPECIFICATIONS&gt; ... cyclic 20 ms ... &lt;/I-PDU-TIMING-SPECIFICATIONS&gt;
+  &lt;I-SIGNAL-TO-PDU-MAPPINGS&gt;
+    &lt;I-SIGNAL-TO-I-PDU-MAPPING&gt;
+      &lt;SHORT-NAME&gt;VehicleSpeed_Map&lt;/SHORT-NAME&gt;
+      &lt;I-SIGNAL-REF DEST="I-SIGNAL"&gt;/Signals/VehicleSpeed&lt;/I-SIGNAL-REF&gt;
+      &lt;PACKING-BYTE-ORDER&gt;MOST-SIGNIFICANT-BYTE-LAST&lt;/PACKING-BYTE-ORDER&gt;  &lt;!-- Intel --&gt;
+      &lt;START-POSITION&gt;0&lt;/START-POSITION&gt;
+      &lt;TRANSFER-PROPERTY&gt;PENDING&lt;/TRANSFER-PROPERTY&gt;
+    &lt;/I-SIGNAL-TO-I-PDU-MAPPING&gt;
+  &lt;/I-SIGNAL-TO-PDU-MAPPINGS&gt;
+&lt;/I-SIGNAL-I-PDU&gt;</code></pre>
+
+<h3 id="model">The communication data model</h3>
+<p>This chain is the single most important data model for ComStack work. Learn it by heart — every configuration error you will debug lives somewhere along it.</p>
+
+<figure class="figure" id="fig-5-2">
+<svg class="dg" viewBox="0 0 800 380" role="img" aria-label="System template communication data model mapped to ECU configuration">
+  <text class="c s b" x="170" y="16">System Template (ECU Extract)</text><text class="c s b" x="630" y="16">ECU Configuration (ECUC)</text>
+  <rect class="app" x="40" y="28" width="260" height="44" rx="8"/><text class="c b" x="170" y="47">SystemSignal</text><text class="c xs" x="170" y="63">logical information: “VehicleSpeed”</text>
+  <rect class="app" x="40" y="100" width="260" height="44" rx="8"/><text class="c b" x="170" y="119">ISignal</text><text class="c xs" x="170" y="135">16 bit · init value · CompuMethod</text>
+  <rect class="app" x="40" y="172" width="260" height="44" rx="8"/><text class="c b" x="170" y="191">ISignalIPdu</text><text class="c xs" x="170" y="207">8 bytes · timing (cyclic 20 ms)</text>
+  <rect class="app" x="40" y="244" width="260" height="44" rx="8"/><text class="c b" x="170" y="263">CanFrame</text><text class="c xs" x="170" y="279">frame length 8</text>
+  <rect class="app" x="40" y="316" width="260" height="50" rx="8"/><text class="c b" x="170" y="336">CanFrameTriggering</text><text class="c xs" x="170" y="352">ID 0x1A0 · CAN1 cluster @ 500 kbit/s</text>
+  <g class="ln"><path d="M170,72 V98" marker-end="url(#arw)"/><path d="M170,144 V170" marker-end="url(#arw)"/><path d="M170,216 V242" marker-end="url(#arw)"/><path d="M170,288 V314" marker-end="url(#arw)"/></g>
+  <text class="xs" x="180" y="90">ISignal → systemSignal ref</text>
+  <text class="xs" x="180" y="162">ISignalToIPduMapping (startPosition, byte order)</text>
+  <text class="xs" x="180" y="234">PduToFrameMapping</text>
+  <text class="xs" x="180" y="306">triggering → frame ref, ID</text>
+  <rect class="svc" x="500" y="100" width="260" height="44" rx="8"/><text class="c b" x="630" y="119">Com: ComSignal</text><text class="c xs" x="630" y="135">ComBitPosition · ComBitSize · endianness</text>
+  <rect class="svc" x="500" y="172" width="260" height="44" rx="8"/><text class="c b" x="630" y="191">ComIPdu · PduRRoutingPath · EcucPdu</text><text class="c xs" x="630" y="207">global PDU + handle IDs per layer</text>
+  <rect class="ecua" x="500" y="244" width="260" height="44" rx="8"/><text class="c b" x="630" y="263">CanIf: CanIfTxPduCfg</text><text class="c xs" x="630" y="279">CanIfTxPduCanId = 0x1A0 · HTH ref</text>
+  <rect class="mcal" x="500" y="316" width="260" height="50" rx="8"/><text class="c b" x="630" y="336">Can: CanController</text><text class="c xs" x="630" y="352">baud rate · hardware objects</text>
+  <g class="lnA dash"><path d="M300,122 H498" marker-end="url(#arwA)"/><path d="M300,194 H498" marker-end="url(#arwA)"/><path d="M300,330 C400,330 400,266 498,266" marker-end="url(#arwA)"/><path d="M300,350 H498" marker-end="url(#arwA)"/></g>
+  <text class="c xs" x="400" y="60">dashed = derived by the</text><text class="c xs" x="400" y="73">configuration tool (“ECUC derivation”)</text>
+</svg>
+<figcaption><b>Figure 5.2 — From the network description to BSW configuration.</b> Left: the AUTOSAR system template elements (what the OEM delivers). Right: the ECUC containers your tool derives from them. A signal at the wrong bit position, a PDU with the wrong length or a frame with the wrong ID always traces back to one of these links.</figcaption>
+</figure>
+
+<h3 id="def-vs-value">Parameter definitions vs values</h3>
+<p>BSW configuration uses a two-level concept:</p>
+<ul>
+  <li><strong>Parameter definition</strong> (from the standard/BSWMD): “container <code>ComSignal</code> has a parameter <code>ComBitPosition</code>, integer 0…2031, multiplicity 1”.</li>
+  <li><strong>Value</strong> (ECUC values file): “<code>ComSignal VehicleSpeed_Tx</code> has <code>ComBitPosition = 0</code>”.</li>
+</ul>
+<p>Configuration is organized in <strong>containers</strong> (which can repeat and nest), <strong>parameters</strong> (int, float, bool, enum, string, function name) and <strong>references</strong> (to other containers — e.g. a <code>ComIPdu</code> refers to its global <code>EcucPdu</code>).</p>
+<pre data-lang="arxml"><code>&lt;ECUC-CONTAINER-VALUE&gt;
+  &lt;SHORT-NAME&gt;VehicleSpeed_Tx&lt;/SHORT-NAME&gt;
+  &lt;DEFINITION-REF DEST="ECUC-PARAM-CONF-CONTAINER-DEF"&gt;/AUTOSAR/EcucDefs/Com/ComConfig/ComSignal&lt;/DEFINITION-REF&gt;
+  &lt;PARAMETER-VALUES&gt;
+    &lt;ECUC-NUMERICAL-PARAM-VALUE&gt;
+      &lt;DEFINITION-REF DEST="ECUC-INTEGER-PARAM-DEF"&gt;/AUTOSAR/EcucDefs/Com/ComConfig/ComSignal/ComBitPosition&lt;/DEFINITION-REF&gt;
+      &lt;VALUE&gt;0&lt;/VALUE&gt;
+    &lt;/ECUC-NUMERICAL-PARAM-VALUE&gt;
+    &lt;ECUC-NUMERICAL-PARAM-VALUE&gt;
+      &lt;DEFINITION-REF DEST="ECUC-INTEGER-PARAM-DEF"&gt;/AUTOSAR/EcucDefs/Com/ComConfig/ComSignal/ComBitSize&lt;/DEFINITION-REF&gt;
+      &lt;VALUE&gt;16&lt;/VALUE&gt;
+    &lt;/ECUC-NUMERICAL-PARAM-VALUE&gt;
+  &lt;/PARAMETER-VALUES&gt;
+&lt;/ECUC-CONTAINER-VALUE&gt;</code></pre>
+
+<h3 id="handles">Handle IDs — the glue between modules</h3>
+<p>Modules never pass PDU <em>names</em> at runtime; they pass small integers called <strong>handle IDs</strong> (<code>PduIdType</code>). Every module numbers its own PDUs. The same PDU may be <code>ComIPdu 5</code> in COM, <code>PduR source PDU 17</code> in PduR and <code>CanIfTxPdu 3</code> in CanIf. The generator links them via the global <code>EcucPdu</code> reference and emits symbolic names such as <code>ComConf_ComIPdu_ESP_Status_Tx</code> or <code>CanIfConf_CanIfTxPduCfg_ESP_Status_Tx</code>.</p>
+<div class="callout tip"><div class="callout-title">Debugging tip</div>
+<p>When a frame does not go out, follow the handle IDs: COM calls <code>PduR_ComTransmit(id_pdur, …)</code>, PduR looks up its routing table and calls <code>CanIf_Transmit(id_canif, …)</code>. Put breakpoints on each and compare the IDs with the generated <code>*_Cfg.h</code> symbols.</p></div>
+
+<h2 id="tools">3. Tools of the trade</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Category</th><th>Examples</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td><b>BSW configuration &amp; generation</b></td><td>Vector DaVinci Configurator Pro, EB tresos Studio, ETAS ISOLAR-B / RTA-CAR, Siemens (Mentor) VSTAR / Capital</td><td>Import ECU extract, configure modules, validate, generate code</td></tr>
+<tr><td><b>SWC / architecture design</b></td><td>Vector DaVinci Developer, ETAS ISOLAR-A, dSPACE SystemDesk, Siemens Capital</td><td>SWC descriptions, ports, data types, compositions</td></tr>
+<tr><td><b>Network database editors</b></td><td>Vector CANdb++ (DBC), LDF editors, AUTOSAR system tools</td><td>View and edit frames/signals (mostly owned by the OEM)</td></tr>
+<tr><td><b>Bus analysis &amp; simulation</b></td><td>Vector CANoe / CANalyzer, PEAK PCAN-View, Kvaser tools, BUSMASTER (open source), Wireshark (Ethernet/SOME/IP)</td><td>Traces, restbus simulation, NM and diagnostic testing</td></tr>
+<tr><td><b>Open-source helpers</b></td><td>python-can, cantools, can-utils (SocketCAN), Wireshark</td><td>Learning, scripting, simple test benches</td></tr>
+<tr><td><b>Debuggers</b></td><td>Lauterbach TRACE32, iSYSTEM winIDEA, PLS UDE</td><td>Breakpoints, tracing, OS awareness on target</td></tr>
+</tbody></table></div>
+
+<div class="callout note"><div class="callout-title">Learning without a commercial license</div>
+<p>Commercial AUTOSAR tools are expensive. You can still learn a lot: read the free specifications, inspect example ARXML files with any XML editor, use python-can/cantools on a virtual CAN bus, and implement simplified modules yourself (the labs in <a href="../04-practice/20-labs.html">Chapter 20</a> do exactly that). Many vendors also offer free evaluation or student programmes — ask.</p></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>What is the difference between an ISignal and a ComSignal?</summary><div><p>An ISignal is part of the system description (what the network carries). A ComSignal is a container in the COM module configuration (how this ECU's COM handles it). The ComSignal is usually derived from the ISignal and its mapping to the PDU.</p></div></details>
+  <details><summary>Where is the CAN ID of a frame defined in the system template?</summary><div><p>In the <code>CanFrameTriggering</code> (the frame as it appears on a specific physical channel), not in the <code>CanFrame</code> itself. It ends up in CanIf as <code>CanIfTxPduCanId</code>/<code>CanIfRxPduCanId</code>.</p></div></details>
+  <details><summary>Why do modules exchange handle IDs instead of names?</summary><div><p>Efficiency: an integer is an index into const configuration tables, resolved at generation time. No string handling at runtime.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>System Description → ECU Extract → ECUC values → generated C → binary.</li>
+    <li>SystemSignal → ISignal → ISignalIPdu → CanFrame → CanFrameTriggering is the backbone of every ComStack configuration.</li>
+    <li>Configuration = containers + parameters + references; modules talk through generated handle IDs.</li>
+    <li>Tools derive most BSW configuration automatically — your job is to understand and verify it.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

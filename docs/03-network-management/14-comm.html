@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 · ComM — Communication Manager — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR ComM: users, channels, communication modes, the channel state machine, NM variants, inhibition and its interaction with Nm, CanSM and BswM.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="14">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 14</span> Phase 3 · Network Management</div>
+  <h1>ComM — Communication Manager</h1>
+  <p class="lead">ComM collects every reason this ECU has to communicate — application users, diagnostics, wake-ups — and turns them into one communication mode per channel. It is the “brain” that the rest of the NM machinery executes.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>6–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapter 13</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Define ComM users, channels and their mapping</li>
+    <li>Draw the ComM channel state machine with sub-states</li>
+    <li>Explain FULL, LIGHT, PASSIVE and NONE NM variants</li>
+    <li>Use inhibition: prevent wake-up and limit to no-com</li>
+    <li>Know every ComM API and who calls it</li>
+    <li>Configure ComM timing parameters correctly</li>
+  </ul>
+</div>
+
+<h2 id="concepts">1. Users, channels and modes</h2>
+<ul>
+  <li>A <strong>channel</strong> is one physical network the ECU is connected to (e.g. “CAN_Body”, “LIN_1”, “ETH_Backbone”). Each channel has its own state machine and main function <code>ComM_MainFunction_&lt;Channel&gt;()</code>.</li>
+  <li>A <strong>user</strong> is a logical requester of communication — usually an SWC function (“KeylessEntry”), sometimes a CDD. A user can be mapped to one or more channels.</li>
+  <li>A <strong>communication mode</strong> is one of <code>COMM_NO_COMMUNICATION</code>, <code>COMM_SILENT_COMMUNICATION</code> (receive only) and <code>COMM_FULL_COMMUNICATION</code>. Users can only request NO or FULL.</li>
+</ul>
+<p>Arbitration is simple: <strong>if any user mapped to a channel requests FULL, the channel is requested FULL</strong>. Diagnostics (<code>ComM_DCM_ActiveDiagnostic</code>) counts like a user request on that channel.</p>
+
+<figure class="figure" id="fig-14-1">
+<svg class="dg" viewBox="0 0 760 250" role="img" aria-label="Mapping of ComM users to channels">
+  <text class="c s b" x="130" y="18">ComM users (requests)</text><text class="c s b" x="380" y="18">arbitration</text><text class="c s b" x="630" y="18">ComM channels (result)</text>
+  <rect class="app" x="40" y="30" width="180" height="36" rx="6"/><text class="b" x="52" y="53">KeylessEntry</text><text class="e xs b" x="210" y="53" style="fill:var(--d-nm-s)">FULL</text>
+  <rect class="n" x="40" y="80" width="180" height="36" rx="6"/><text class="b" x="52" y="103">Alarm</text><text class="e xs" x="210" y="103">NO</text>
+  <rect class="n" x="40" y="130" width="180" height="36" rx="6"/><text class="b" x="52" y="153">RemoteClimate</text><text class="e xs" x="210" y="153">NO</text>
+  <rect class="n" x="40" y="180" width="180" height="36" rx="6"/><text class="b" x="52" y="203">Dcm (diagnostics)</text><text class="e xs" x="210" y="203">inactive</text>
+  <rect class="nm" x="320" y="70" width="120" height="110" rx="10"/><text class="c b" x="380" y="112">ComM</text><text class="c xs" x="380" y="130">“any FULL</text><text class="c xs" x="380" y="143">→ channel FULL”</text>
+  <rect class="nm" x="540" y="34" width="190" height="44" rx="8"/><text class="b" x="552" y="54">CAN_Body</text><text class="xs b" x="552" y="69" style="fill:var(--d-nm-s)">FULL_COM requested</text>
+  <rect class="n" x="540" y="104" width="190" height="44" rx="8"/><text class="b" x="552" y="124">CAN_Powertrain</text><text class="xs" x="552" y="139">NO_COM (no request)</text>
+  <rect class="n" x="540" y="174" width="190" height="44" rx="8"/><text class="b" x="552" y="194">LIN_Body</text><text class="xs" x="552" y="209">NO_COM</text>
+  <g class="lnP"><path d="M220,48 H318" marker-end="url(#arwP)"/><path d="M440,90 C490,90 490,56 538,56" marker-end="url(#arwP)"/></g>
+  <g class="ln dash"><path d="M220,98 H318"/><path d="M220,148 H318"/><path d="M220,198 H318"/><path d="M440,125 H538"/><path d="M440,160 C490,160 490,196 538,196"/></g>
+  <text class="xs" x="40" y="238">Mapping: KeylessEntry → CAN_Body · Alarm → CAN_Body + LIN_Body · RemoteClimate → CAN_Body + CAN_Powertrain · Dcm → each channel</text>
+</svg>
+<figcaption><b>Figure 14.1 — Users to channels.</b> Only the channels mapped to a requesting user are requested. A user mapped to several channels keeps all of them awake. With <code>ComMSynchronousWakeUp</code> enabled, a wake-up on one channel additionally wakes all channels.</figcaption>
+</figure>
+
+<h2 id="sm">2. The channel state machine</h2>
+<figure class="figure" id="fig-14-2">
+<svg class="dg" viewBox="0 0 800 380" role="img" aria-label="ComM channel state machine">
+  <path class="ln" d="M130,96 V128" marker-end="url(#arw)"/><text class="s" x="140" y="114">init</text>
+  <rect class="hw" x="30" y="130" width="220" height="110" rx="12"/><text class="c b" x="140" y="150">COMM_NO_COMMUNICATION</text>
+  <rect class="n" x="45" y="160" width="190" height="30" rx="6"/><text class="c xs b" x="140" y="180">NO_COM_NO_PENDING_REQUEST</text>
+  <rect class="n" x="45" y="198" width="190" height="30" rx="6"/><text class="c xs b" x="140" y="218">NO_COM_REQUEST_PENDING</text>
+  <path class="ln" d="M120,190 V196" marker-end="url(#arw)"/>
+  <rect class="nm" x="430" y="20" width="340" height="160" rx="12"/><text class="c b" x="600" y="40">COMM_FULL_COMMUNICATION</text>
+  <rect class="n" x="450" y="52" width="300" height="40" rx="6"/><text class="c s b" x="600" y="70">FULL_COM_NETWORK_REQUESTED</text><text class="c xs" x="600" y="84">Nm_NetworkRequest() · NM PDUs sent</text>
+  <rect class="n" x="450" y="128" width="300" height="40" rx="6"/><text class="c s b" x="600" y="146">FULL_COM_READY_SLEEP</text><text class="c xs" x="600" y="160">Nm_NetworkRelease() · waiting for cluster</text>
+  <path class="ln" d="M540,92 V126" marker-end="url(#arw)"/><text class="e xs" x="534" y="112">all users released</text>
+  <path class="ln" d="M660,126 V94" marker-end="url(#arw)"/><text class="xs" x="666" y="112">new user request</text>
+  <rect class="rte" x="500" y="270" width="270" height="56" rx="12"/><text class="c b" x="635" y="294">COMM_SILENT_COMMUNICATION</text><text class="c xs" x="635" y="311">Rx only · CanIf TX_OFFLINE</text>
+  <!-- transitions -->
+  <path class="lnP" d="M250,165 C330,165 360,72 448,72" marker-end="url(#arwP)"/>
+  <text class="xs b" x="262" y="62" style="fill:var(--d-nm-s)">user request / Dcm</text><text class="xs" x="262" y="75">(comm. allowed)</text>
+  <path class="lnA" d="M250,212 C350,212 360,148 448,148" marker-end="url(#arwA)"/>
+  <text class="xs b" x="320" y="220" style="fill:var(--d-hl-s)">passive wake-up</text><text class="xs" x="320" y="233">(NM start / EcuM wake-up)</text>
+  <path class="ln" d="M720,168 V268" marker-end="url(#arw)"/><text class="xs" x="726" y="214">ComM_Nm_</text><text class="xs" x="726" y="226">PrepareBus-</text><text class="xs" x="726" y="238">SleepMode()</text>
+  <path class="ln" d="M560,268 V170" marker-end="url(#arw)"/><text class="xs" x="566" y="214">ComM_Nm_NetworkMode()</text><text class="xs" x="566" y="226">or user request</text>
+  <path class="ln" d="M500,300 C380,300 300,290 250,232" marker-end="url(#arw)"/><text class="xs" x="300" y="318">ComM_Nm_BusSleepMode()</text>
+  <text class="xs" x="30" y="352">Every mode change is executed by the bus state manager (CanSM_RequestComMode) and confirmed via</text>
+  <text class="xs" x="30" y="366">ComM_BusSM_ModeIndication() before ComM reports it to users and BswM.</text>
+</svg>
+<figcaption><b>Figure 14.2 — ComM channel state machine (NM variant FULL).</b> Note the asymmetry: an active request enters <em>NETWORK_REQUESTED</em> (ECU will send NM PDUs), a passive wake-up enters <em>READY_SLEEP</em> (ECU is awake but doesn't hold the network). The way back to NO_COM always goes through the NM indications.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Transition</th><th>Trigger</th><th>ComM action</th></tr></thead>
+<tbody>
+<tr><td>NO_COM → FULL (Network requested)</td><td>User requests FULL / Dcm active diagnostic, communication allowed</td><td><code>CanSM_RequestComMode(FULL)</code>, then <code>Nm_NetworkRequest()</code></td></tr>
+<tr><td>NO_COM → FULL (Ready sleep)</td><td><code>ComM_EcuM_WakeUpIndication()</code> or <code>ComM_Nm_NetworkStartIndication()</code> without user request</td><td><code>CanSM_RequestComMode(FULL)</code>, <code>Nm_PassiveStartUp()</code></td></tr>
+<tr><td>Network requested → Ready sleep</td><td>Last user released (and <code>ComMTMinFullComModeDuration</code> expired)</td><td><code>Nm_NetworkRelease()</code></td></tr>
+<tr><td>Ready sleep → Silent</td><td><code>ComM_Nm_PrepareBusSleepMode()</code></td><td><code>CanSM_RequestComMode(SILENT)</code></td></tr>
+<tr><td>Silent → Full</td><td><code>ComM_Nm_NetworkMode()</code> (someone restarted the network) or user request</td><td><code>CanSM_RequestComMode(FULL)</code></td></tr>
+<tr><td>Silent / Full → No com</td><td><code>ComM_Nm_BusSleepMode()</code></td><td><code>CanSM_RequestComMode(NO)</code></td></tr>
+</tbody></table></div>
+
+<h2 id="variants">3. NM variants per channel</h2>
+<div class="table-wrap"><table>
+<thead><tr><th><code>ComMNmVariant</code></th><th>Behaviour</th><th>Typical channel</th></tr></thead>
+<tbody>
+<tr><td><code>FULL</code></td><td>ComM uses Nm: request/release, passive startup, all NM indications</td><td>CAN/Ethernet with CanNm/UdpNm on KL30 ECUs</td></tr>
+<tr><td><code>LIGHT</code></td><td>No NM. When no user requests, ComM waits <code>ComMNmLightTimeout</code> in READY_SLEEP, then goes to NO_COM by itself</td><td>Channels without NM where the ECU still wants to stop communicating (e.g. LIN master, KL15-like behaviour)</td></tr>
+<tr><td><code>PASSIVE</code></td><td>Nm is in passive mode: the ECU can never actively keep the network awake; it only follows the cluster</td><td>ECUs that must not wake the bus</td></tr>
+<tr><td><code>NONE</code></td><td>Channel is always in full communication; no sleep</td><td>KL15 ECUs, internal channels</td></tr>
+<tr><td><code>SLAVE_ACTIVE</code> / <code>SLAVE_PASSIVE</code></td><td>(newer releases) bus where another node is master (e.g. LIN slave, Ethernet with NM controlled elsewhere)</td><td>LIN slave nodes</td></tr>
+</tbody></table></div>
+
+<h2 id="inhibition">4. Communication inhibition and limitations</h2>
+<p>ComM can block communication requests, e.g. during factory/transport mode, while the battery is weak, or during reprogramming:</p>
+<ul>
+  <li><strong>Wake-up inhibition</strong> — <code>ComM_PreventWakeUp(Channel, TRUE)</code>: user requests are ignored while the channel is in NO_COM (the ECU will not actively wake the bus).</li>
+  <li><strong>Mode limitation</strong> — <code>ComM_LimitChannelToNoComMode(Channel, TRUE)</code> / <code>ComM_LimitECUToNoComMode(TRUE)</code>: forces the channel(s) to release the network even if users request FULL. Used e.g. to force sleep before a reset after flashing.</li>
+  <li><strong>ECU group classification</strong> (<code>ComM_SetECUGroupClassification</code>) decides which inhibitions are effective; an <strong>inhibit counter</strong> counts rejected requests (readable for diagnostics).</li>
+  <li><strong>Communication allowed</strong> — <code>ComM_CommunicationAllowed(Channel, TRUE)</code>, typically called by BswM/EcuM once the ECU is ready (e.g. after startup and valid wake-up). Until then requests remain pending (<em>NO_COM_REQUEST_PENDING</em>).</li>
+</ul>
+
+<h2 id="api">5. API overview</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>API</th><th>Caller</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>ComM_RequestComMode(User, ComMode)</code></td><td>SWC via RTE, CDD</td><td>Request FULL or NO for a user</td></tr>
+<tr><td><code>ComM_GetCurrentComMode(User, *ComMode)</code></td><td>SWC</td><td>Lowest current mode of the user's channels</td></tr>
+<tr><td><code>ComM_GetState(Channel, *State)</code></td><td>Any</td><td>Detailed sub-state of the channel</td></tr>
+<tr><td><code>ComM_DCM_ActiveDiagnostic(Channel)</code> / <code>…InactiveDiagnostic</code></td><td>Dcm</td><td>Keep channel in FULL during non-default sessions</td></tr>
+<tr><td><code>ComM_EcuM_WakeUpIndication(Channel)</code></td><td>EcuM</td><td>Validated wake-up on a channel</td></tr>
+<tr><td><code>ComM_Nm_NetworkStartIndication</code>, <code>…NetworkMode</code>, <code>…PrepareBusSleepMode</code>, <code>…BusSleepMode</code>, <code>…RestartIndication</code></td><td>Nm</td><td>NM state indications</td></tr>
+<tr><td><code>ComM_BusSM_ModeIndication(Channel, ComMode)</code></td><td>CanSM, LinSM, FrSM, EthSM</td><td>Confirms the mode reached by the bus SM</td></tr>
+<tr><td><code>ComM_CommunicationAllowed(Channel, Allowed)</code></td><td>BswM / EcuM</td><td>Gate for requests</td></tr>
+<tr><td><code>ComM_MainFunction_&lt;Channel&gt;()</code></td><td>SchM</td><td>Cyclic state machine processing</td></tr>
+</tbody></table></div>
+<p>ComM reports channel modes to <strong>BswM</strong> (<code>BswM_ComM_CurrentMode()</code>) and to users through an RTE mode-switch port, so SWCs can react to <code>COMM_FULL_COMMUNICATION</code> (e.g. start supervising received signals only when the bus is up).</p>
+
+<h2 id="config">6. Configuration essentials</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Meaning / tip</th></tr></thead>
+<tbody>
+<tr><td><code>ComMChannel/ComMBusType</code></td><td>CAN, FR, LIN, ETH, INTERNAL, CDD</td></tr>
+<tr><td><code>ComMMainFunctionPeriod</code></td><td>Usually equal to the NM/BusSM main function period</td></tr>
+<tr><td><code>ComMNmVariant</code></td><td>FULL / LIGHT / PASSIVE / NONE (see above)</td></tr>
+<tr><td><code>ComMTMinFullComModeDuration</code></td><td>Minimum time in FULL after a (passive) wake-up — avoids immediate sleep before the application has run</td></tr>
+<tr><td><code>ComMNmLightTimeout</code></td><td>READY_SLEEP → NO_COM delay for LIGHT channels</td></tr>
+<tr><td><code>ComMUser</code>, <code>ComMUserPerChannel</code></td><td>Users and their channel mapping; must match the RTE service ports</td></tr>
+<tr><td><code>ComMSynchronousWakeUp</code></td><td>Wake all channels when one wakes</td></tr>
+<tr><td><code>ComMWakeupInhibitionEnabled</code>, <code>ComMModeLimitationEnabled</code></td><td>Enable inhibition features</td></tr>
+<tr><td><code>ComMPncSupport</code> + <code>ComMPnc</code></td><td>Partial network clusters (Chapter 17)</td></tr>
+</tbody></table></div>
+
+<div class="callout warn"><div class="callout-title">Classic bug: the ECU never sleeps</div>
+<p>Check, in this order: (1) Is any ComM user still requesting FULL? (look at the user request array in the debugger), (2) Is Dcm still in a non-default session? (3) Is an NM PDU from another node still keeping the cluster awake (check the trace — whose Source Node ID?), (4) Is ComM limited/inhibited incorrectly? Most often it is (1): an SWC that requests the network and never releases it in some corner case.</p></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>In which ComM sub-state does a passively woken ECU end up, and why?</summary><div><p><code>FULL_COM_READY_SLEEP</code>: it has full communication but no own request, so it doesn't actively keep the network awake — it follows the cluster back to sleep.</p></div></details>
+  <details><summary>Can a user request <code>COMM_SILENT_COMMUNICATION</code>?</summary><div><p>No. Users request only NO or FULL. SILENT is entered only by ComM itself when Nm indicates Prepare Bus-Sleep.</p></div></details>
+  <details><summary>What is <code>ComMTMinFullComModeDuration</code> for?</summary><div><p>After a wake-up the channel stays in FULL for at least this time, giving applications and other ECUs time to request the network before ComM releases it.</p></div></details>
+  <details><summary>Which NM variant would you use for a LIN master channel?</summary><div><p>Typically <code>LIGHT</code> (no NM protocol on LIN; ComM releases after a timeout), often combined with mapping the LIN channel to users that also keep the CAN channel awake.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>ComM maps users to channels; any FULL request keeps the channel requested.</li>
+    <li>Sub-states: NETWORK_REQUESTED (we hold the network) vs READY_SLEEP (we follow the cluster).</li>
+    <li>NM variant FULL/LIGHT/PASSIVE/NONE defines how a channel goes to sleep.</li>
+    <li>Inhibition and “communication allowed” gate requests; BswM and users get mode indications.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

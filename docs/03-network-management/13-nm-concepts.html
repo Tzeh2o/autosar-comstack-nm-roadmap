@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 · Mode Management &amp; NM Concepts — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="Why vehicles need network management, OSEK vs AUTOSAR NM, active/passive wake-up and how EcuM, BswM, ComM, Nm, CanNm and CanSM cooperate.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="13">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 13</span> Phase 3 · Network Management</div>
+  <h1>Mode Management &amp; NM Concepts</h1>
+  <p class="lead">A parked car must draw almost no current, yet wake up instantly when you touch the door handle. Network management makes dozens of ECUs agree on when the bus may sleep. This chapter gives you the concepts and the cast of modules before we dive into each one.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot mid"></span><b>Intermediate</b></span>
+    <span class="meta">⏱ <b>5–7 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Phase 2</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Explain why coordinated sleep/wake-up is needed</li>
+    <li>Distinguish direct/indirect and OSEK/AUTOSAR NM</li>
+    <li>Define active wake-up, passive wake-up and KL15/KL30</li>
+    <li>Name the role of EcuM, BswM, ComM, Nm, CanNm, CanSM</li>
+    <li>Draw how these modules call each other</li>
+    <li>Describe the full lifecycle from wake-up to sleep</li>
+  </ul>
+</div>
+
+<h2 id="why">1. Why network management?</h2>
+<p>A car battery must survive weeks of parking. OEMs therefore give each permanently powered ECU a tiny <strong>quiescent current</strong> budget when the vehicle sleeps (often well below 1 mA). But many functions need the network while the car is parked: keyless entry, alarm, remote climate control from a phone app, charging management in an EV, telematics.</p>
+<p>So ECUs must <strong>sleep when nobody needs communication</strong> and <strong>wake up when someone does</strong>. And they must do it <strong>together</strong>:</p>
+<ul>
+  <li>If one ECU goes to sleep while others still communicate → the others see timeouts, store DTCs, and functions fail.</li>
+  <li>If one ECU keeps sending forever → the whole bus stays awake → the battery is drained (“the car didn't start after the holiday”).</li>
+</ul>
+
+<div class="callout analogy"><div class="callout-title">Analogy — the shared office lights</div>
+<p>Everyone in an open-plan office can switch the lights on. Every few minutes, each person who is still working raises a hand (“I'm still here!”). When nobody has raised a hand for a while, everyone knows the office is empty and the lights go off — for everybody at the same moment. Raising a hand = sending an <strong>NM message</strong>. That is AUTOSAR CanNm in one paragraph.</p></div>
+
+<h2 id="types">2. Types of network management</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Approach</th><th>How it works</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td><b>Direct NM</b></td><td>Dedicated NM messages carry the “I need the bus” information</td><td>OSEK NM, AUTOSAR CanNm/FrNm/UdpNm</td></tr>
+<tr><td><b>Indirect NM</b></td><td>ECUs monitor normal application messages; no dedicated NM frames</td><td>Older/simple OEM concepts</td></tr>
+<tr><td><b>OSEK NM</b></td><td>Logical ring: NM messages passed like a token from node to node; detects node presence (ring configuration), “limp home” mode on errors</td><td>Legacy (pre-AUTOSAR) — still in some fleets</td></tr>
+<tr><td><b>AUTOSAR NM</b></td><td>Decentralized, no ring: every node that needs the bus sends NM PDUs periodically; when nobody sends, all go to sleep after a common timeout</td><td>CanNm, UdpNm (same algorithm), FrNm (voting)</td></tr>
+<tr><td><b>OEM-specific NM</b></td><td>Proprietary schemes (sometimes on top of CanNm user data), implemented as CDD or vendor extension</td><td>Some OEMs</td></tr>
+</tbody></table></div>
+<p>AUTOSAR NM deliberately does <strong>not</strong> guarantee that every node is known (no node presence list as a core function). It only guarantees <em>coordinated shutdown</em>: the bus sleeps only when all nodes are ready to sleep.</p>
+
+<h2 id="power">3. Power supply and wake-up basics</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Term</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><b>KL30</b> (terminal 30)</td><td>Permanent battery supply. ECUs on KL30 must manage their own sleep — they need NM.</td></tr>
+<tr><td><b>KL15</b> (terminal 15)</td><td>Ignition-switched supply. ECU is unpowered when ignition is off; often runs NM in “passive” mode or not at all.</td></tr>
+<tr><td><b>Active wake-up</b></td><td>The ECU itself has a reason to communicate (local event: door handle, button, timer) — it <em>requests</em> the network and wakes the bus.</td></tr>
+<tr><td><b>Passive wake-up</b></td><td>The ECU is woken by bus activity from another node; it joins the network but has no own request.</td></tr>
+<tr><td><b>Wake-up source</b></td><td>EcuM concept: what woke the ECU (CAN transceiver, local pin, RTC, power-on…). Can require <em>validation</em> to filter spurious wake-ups.</td></tr>
+<tr><td><b>Network request / release</b></td><td>ComM asking Nm to keep the network awake (request) or allowing it to sleep (release).</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-13-1">
+<svg class="dg" viewBox="0 0 800 300" role="img" aria-label="Example vehicle network topology with gateway, CAN, LIN and Ethernet">
+  <!-- Body CAN -->
+  <rect class="app" x="50" y="90" width="90" height="42" rx="6"/><text class="c s b" x="95" y="108">Door FL</text><text class="c xs" x="95" y="123">KL30 · CanNm</text>
+  <rect class="app" x="150" y="90" width="90" height="42" rx="6"/><text class="c s b" x="195" y="108">Seat ECU</text><text class="c xs" x="195" y="123">KL30 · PN</text>
+  <rect class="app" x="250" y="166" width="90" height="42" rx="6"/><text class="c s b" x="295" y="184">BCM</text><text class="c xs" x="295" y="199">KL30 · LIN master</text>
+  <line class="lnB" x1="40" y1="150" x2="350" y2="150"/>
+  <g class="ln"><line x1="95" y1="132" x2="95" y2="150"/><line x1="195" y1="132" x2="195" y2="150"/><line x1="295" y1="150" x2="295" y2="166"/></g>
+  <text class="xs b" x="44" y="166">Body CAN · 500 kbit/s · CanNm</text>
+  <!-- LIN -->
+  <rect class="ecua" x="50" y="214" width="90" height="36" rx="6"/><text class="c s b" x="95" y="229">Mirror</text><text class="c xs" x="95" y="243">LIN slave</text>
+  <rect class="ecua" x="150" y="214" width="90" height="36" rx="6"/><text class="c s b" x="195" y="229">Window</text><text class="c xs" x="195" y="243">LIN slave</text>
+  <line class="lnA" x1="40" y1="266" x2="340" y2="266"/>
+  <g class="ln"><line x1="95" y1="250" x2="95" y2="266"/><line x1="195" y1="250" x2="195" y2="266"/><line x1="295" y1="208" x2="295" y2="266"/></g>
+  <text class="xs b" x="44" y="284">LIN · 19.2 kbit/s · master-controlled sleep</text>
+  <!-- Gateway -->
+  <rect class="nm" x="350" y="116" width="100" height="68" rx="10"/><text class="c b" x="400" y="140">Central</text><text class="c b" x="400" y="156">Gateway</text><text class="c xs" x="400" y="172">NM coordinator</text>
+  <!-- Powertrain CAN -->
+  <rect class="app" x="470" y="90" width="90" height="42" rx="6"/><text class="c s b" x="515" y="108">Engine</text><text class="c xs" x="515" y="123">KL15</text>
+  <rect class="app" x="575" y="90" width="90" height="42" rx="6"/><text class="c s b" x="620" y="108">Gearbox</text><text class="c xs" x="620" y="123">KL15</text>
+  <rect class="app" x="680" y="90" width="90" height="42" rx="6"/><text class="c s b" x="725" y="108">ESP</text><text class="c xs" x="725" y="123">KL30 · CanNm</text>
+  <line class="lnB" x1="450" y1="150" x2="780" y2="150"/>
+  <g class="ln"><line x1="515" y1="132" x2="515" y2="150"/><line x1="620" y1="132" x2="620" y2="150"/><line x1="725" y1="132" x2="725" y2="150"/></g>
+  <text class="xs b" x="470" y="166">Powertrain CAN FD · 500 k / 2 Mbit/s · CanNm</text>
+  <!-- Ethernet -->
+  <rect class="svc" x="470" y="214" width="120" height="40" rx="6"/><text class="c s b" x="530" y="231">ADAS ECU</text><text class="c xs" x="530" y="245">UdpNm</text>
+  <rect class="svc" x="640" y="214" width="130" height="40" rx="6"/><text class="c s b" x="705" y="231">Infotainment</text><text class="c xs" x="705" y="245">UdpNm</text>
+  <g class="lnP"><path d="M430,184 V234 H468"/><path d="M440,184 V196 H705 V212"/></g>
+  <text class="xs b" x="470" y="276" style="fill:var(--d-nm-s)">100BASE-T1 Ethernet (point-to-point / switched)</text>
+  <text class="c s b" x="400" y="40">Each bus = one ComM channel = one NM cluster</text>
+  <text class="c xs" x="400" y="58">The gateway belongs to all clusters and can keep or release them in a coordinated way</text>
+</svg>
+<figcaption><b>Figure 13.1 — Example vehicle network.</b> Every bus is a separate <strong>NM cluster</strong>. KL30 ECUs participate in NM; KL15 ECUs are switched off with the ignition. The gateway is an <strong>NM coordinator</strong> that can synchronize shutdown across clusters; the BCM as LIN master puts the LIN cluster to sleep.</figcaption>
+</figure>
+
+<h2 id="cast">4. The cast: who does what</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Module</th><th>Question it answers</th><th>Scope</th></tr></thead>
+<tbody>
+<tr><td><b>EcuM</b> — ECU State Manager</td><td>Is the ECU starting, running, shutting down or sleeping? What woke it up? Is the wake-up valid?</td><td>Whole ECU</td></tr>
+<tr><td><b>BswM</b> — BSW Mode Manager</td><td>Given all current modes, what actions must be executed? (start PDU groups, request run, enable routing…)</td><td>Whole ECU (rule engine)</td></tr>
+<tr><td><b>ComM</b> — Communication Manager</td><td>Does anyone on this ECU need communication on channel X? Which mode (no / silent / full)?</td><td>Per channel, ECU-local</td></tr>
+<tr><td><b>Nm</b> — NM Interface</td><td>Adapter between ComM and the bus NMs; coordinates multiple clusters (gateway)</td><td>All channels</td></tr>
+<tr><td><b>CanNm</b> — CAN NM</td><td>Does anyone in the <em>cluster</em> still need the bus? When is it safe to sleep?</td><td>Per CAN cluster, network-wide</td></tr>
+<tr><td><b>CanSM</b> — CAN State Manager</td><td>How do I put this CAN channel's controller and transceiver into the requested state? How do I recover from bus-off?</td><td>Per CAN channel, hardware-near</td></tr>
+</tbody></table></div>
+
+<figure class="figure" id="fig-13-2">
+<svg class="dg" viewBox="0 0 800 440" role="img" aria-label="Cooperation of mode management and network management modules">
+  <rect class="app" x="30" y="20" width="170" height="42" rx="8"/><text class="c b" x="115" y="39">SWC (ComM user)</text><text class="c xs" x="115" y="54">via RTE service port</text>
+  <rect class="svc" x="230" y="20" width="120" height="42" rx="8"/><text class="c b" x="290" y="46">Dcm</text>
+  <rect class="svc" x="600" y="20" width="170" height="42" rx="8"/><text class="c b" x="685" y="39">EcuM</text><text class="c xs" x="685" y="54">wake-up sources</text>
+  <rect class="nm" x="220" y="110" width="360" height="52" rx="10"/><text class="c h" x="400" y="134">ComM</text><text class="c xs" x="400" y="151">per channel: NO / SILENT / FULL communication</text>
+  <rect class="svc" x="600" y="110" width="170" height="52" rx="10"/><text class="c b" x="685" y="134">BswM</text><text class="c xs" x="685" y="151">rules → action lists</text>
+  <rect class="nm" x="220" y="212" width="160" height="42" rx="8"/><text class="c b" x="300" y="238">Nm</text>
+  <rect class="nm" x="420" y="212" width="160" height="42" rx="8"/><text class="c b" x="500" y="238">CanSM</text>
+  <rect class="nm" x="220" y="296" width="160" height="42" rx="8"/><text class="c b" x="300" y="322">CanNm</text>
+  <rect class="svc" x="600" y="296" width="170" height="42" rx="8"/><text class="c b" x="685" y="315">COM</text><text class="c xs" x="685" y="330">I-PDU groups</text>
+  <rect class="ecua" x="220" y="380" width="360" height="42" rx="8"/><text class="c b" x="400" y="398">CanIf → Can / CanTrcv</text><text class="c xs" x="400" y="413">controller · transceiver · PDU modes · NM PDUs</text>
+  <!-- requests (solid) -->
+  <g class="lnP">
+    <path d="M115,62 V86 H260 V108" marker-end="url(#arwP)"/>
+    <path d="M320,62 V108" marker-end="url(#arwP)"/>
+    <path d="M620,62 V86 H540 V108" marker-end="url(#arwP)"/>
+    <path d="M270,162 V210" marker-end="url(#arwP)"/>
+    <path d="M470,162 V210" marker-end="url(#arwP)"/>
+    <path d="M270,254 V294" marker-end="url(#arwP)"/>
+    <path d="M300,338 V378" marker-end="url(#arwP)"/>
+    <path d="M500,254 V378" marker-end="url(#arwP)"/>
+  </g>
+  <g class="ln"><path d="M760,162 V294" marker-end="url(#arw)"/><path d="M740,62 V108" marker-start="url(#arw)" marker-end="url(#arw)"/><path d="M685,338 V401 H582" marker-end="url(#arw)"/></g>
+  <!-- indications (dashed) -->
+  <g class="lnA dash">
+    <path d="M330,210 V164" marker-end="url(#arwA)"/>
+    <path d="M540,210 V164" marker-end="url(#arwA)"/>
+    <path d="M330,294 V256" marker-end="url(#arwA)"/>
+    <path d="M580,136 H598" marker-end="url(#arwA)"/>
+    <path d="M580,225 H700 V164" marker-end="url(#arwA)"/>
+  </g>
+  <g class="xs">
+    <text x="122" y="80">ComM_RequestComMode()</text>
+    <text x="326" y="100">ComM_DCM_ActiveDiagnostic()</text>
+    <text x="612" y="80" class="e">ComM_EcuM_WakeUpIndication()</text>
+    <text x="150" y="186">Nm_NetworkRequest()</text><text x="150" y="198">Nm_NetworkRelease()</text>
+    <text x="336" y="180">ComM_Nm_…()</text>
+    <text x="464" y="200" class="e">CanSM_RequestComMode()</text><text x="546" y="182">ComM_BusSM_</text><text x="546" y="194">ModeIndication()</text>
+    <text x="140" y="278">CanNm_NetworkRequest()</text><text x="336" y="278">Nm_NetworkMode() …</text>
+    <text x="246" y="362">NM PDUs</text><text x="506" y="352">CanIf_SetControllerMode()</text><text x="506" y="366">SetPduMode() · SetTrcvMode()</text>
+    <text x="754" y="282" class="e">Com_IpduGroupStart/Stop</text><text x="590" y="244">BswM_CanSM_CurrentState()</text>
+    <text x="692" y="372">via PduR</text>
+  </g>
+  <text class="xs b" x="30" y="130" style="fill:var(--d-nm-s)">━ requests / commands</text>
+  <text class="xs b" x="30" y="146" style="fill:var(--d-hl-s)">┅ indications / callbacks</text>
+</svg>
+<figcaption><b>Figure 13.2 — How the modules cooperate (CAN example).</b> Requests flow down from users (SWCs, Dcm, EcuM wake-ups) through ComM to Nm/CanNm and CanSM; states flow back up as indications. BswM listens to the resulting modes and switches COM I-PDU groups. This is the most important picture of Phase 3.</figcaption>
+</figure>
+
+<h2 id="lifecycle">5. The lifecycle of a network, end to end</h2>
+<figure class="figure" id="fig-13-3">
+<svg class="dg" viewBox="0 0 800 270" role="img" aria-label="Timeline of EcuM, ComM, CanNm and bus activity from wake-up to sleep">
+  <g class="s b"><text x="10" y="76">EcuM</text><text x="10" y="116">ComM channel</text><text x="10" y="156">CanNm</text><text x="10" y="196">Bus traffic</text></g>
+  <!-- events -->
+  <g class="c xs b" style="fill:var(--d-mcal-s)"><text x="200" y="22">① wake-up</text><text x="560" y="22">② release</text><text x="640" y="34">③ NM timeout</text><text x="700" y="46">④ bus-sleep</text></g>
+  <g class="lnR dash"><line x1="200" y1="28" x2="200" y2="210"/><line x1="560" y1="28" x2="560" y2="210"/><line x1="640" y1="40" x2="640" y2="210"/><line x1="700" y1="52" x2="700" y2="210"/></g>
+  <!-- EcuM -->
+  <rect class="hw" x="150" y="60" width="50" height="24"/><rect class="svc" x="200" y="60" width="26" height="24"/><rect class="ecua" x="226" y="60" width="474" height="24"/><rect class="rte" x="700" y="60" width="44" height="24"/><rect class="hw" x="744" y="60" width="46" height="24"/>
+  <g class="c xs b"><text x="175" y="76">SLEEP</text><text x="213" y="76">ST</text><text x="463" y="76">RUN</text><text x="722" y="76">SD</text><text x="767" y="76">SLEEP</text></g>
+  <!-- ComM -->
+  <rect class="hw" x="150" y="100" width="50" height="24"/><rect class="nm" x="200" y="100" width="360" height="24"/><rect class="nm" x="560" y="100" width="80" height="24" opacity=".6"/><rect class="rte" x="640" y="100" width="60" height="24"/><rect class="hw" x="700" y="100" width="90" height="24"/>
+  <g class="c xs b"><text x="175" y="116">NO</text><text x="380" y="116">FULL — network requested</text><text x="600" y="116">FULL/RS</text><text x="670" y="116">SILENT</text><text x="745" y="116">NO_COM</text></g>
+  <!-- CanNm -->
+  <rect class="hw" x="150" y="140" width="50" height="24"/><rect class="hl" x="200" y="140" width="70" height="24"/><rect class="ecua" x="270" y="140" width="290" height="24"/><rect class="cdd" x="560" y="140" width="80" height="24"/><rect class="rte" x="640" y="140" width="60" height="24"/><rect class="hw" x="700" y="140" width="90" height="24"/>
+  <g class="c xs b"><text x="175" y="156">BSM</text><text x="235" y="156">RM</text><text x="415" y="156">Normal Operation</text><text x="600" y="156">Ready Sleep</text><text x="670" y="156">PBSM</text><text x="745" y="156">BSM</text></g>
+  <!-- Bus -->
+  <rect class="n" x="150" y="180" width="50" height="24"/><rect class="app" x="200" y="180" width="360" height="24"/><rect class="app" x="560" y="180" width="80" height="24" opacity=".55"/><rect class="n" x="640" y="180" width="150" height="24"/>
+  <g class="c xs b"><text x="175" y="196">silent</text><text x="380" y="196">NM PDUs + application frames</text><text x="600" y="196">others' NM</text><text x="715" y="196">silent</text></g>
+  <path class="ln" d="M150,228 H790" marker-end="url(#arw)"/><text class="e xs" x="790" y="244">time</text>
+  <text class="xs" x="150" y="262">ST = startup · SD = shutdown · RS = ready sleep · BSM = Bus-Sleep Mode · RM = Repeat Message · PBSM = Prepare Bus-Sleep Mode</text>
+</svg>
+<figcaption><b>Figure 13.3 — One complete cycle for a single ECU.</b> ① A local event wakes the ECU; it requests the network, CanNm enters Repeat Message and the bus comes alive. ② The last user releases: CanNm stops sending NM PDUs (Ready Sleep) but stays awake while others still send theirs. ③ When nobody has sent an NM PDU for the NM timeout, all nodes enter Prepare Bus-Sleep simultaneously. ④ After the wait time, the bus sleeps and EcuM shuts the ECU down.</figcaption>
+</figure>
+
+<h2 id="principles">6. Design principles to remember</h2>
+<ul>
+  <li><strong>Separation of concerns:</strong> ComM decides locally <em>whether this ECU needs</em> the bus; CanNm decides cluster-wide <em>whether anybody needs</em> it; CanSM decides <em>how to drive the hardware</em>.</li>
+  <li><strong>Request ≠ mode:</strong> an ECU that releases the network still has full communication until the whole cluster agrees to sleep. ComM users must not assume “released = asleep”.</li>
+  <li><strong>Synchronized sleep:</strong> all nodes use the same NM timeout and wait-bus-sleep times, so they enter sleep (nearly) simultaneously.</li>
+  <li><strong>Wake-up must be robust:</strong> spurious wake-ups (EMC, noise) must not keep the ECU awake — hence wake-up validation in EcuM.</li>
+</ul>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>An ECU releases the network. Does it stop sending application frames immediately?</summary><div><p>No. It stops sending NM PDUs (Ready Sleep), but stays in Network Mode with full communication as long as other nodes keep the cluster awake. Application frames stop only when the cluster enters Prepare Bus-Sleep.</p></div></details>
+  <details><summary>What is the difference between active and passive wake-up?</summary><div><p>Active: the ECU has its own reason to communicate and requests the network (sends NM PDUs). Passive: it was woken by others' bus traffic; it joins without its own request and goes back to sleep with the cluster.</p></div></details>
+  <details><summary>Why is AUTOSAR NM called decentralized?</summary><div><p>No master and no ring: every node independently decides to send NM PDUs while it needs the bus; sleep emerges from the absence of NM PDUs on the whole cluster.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>NM exists to save battery while guaranteeing coordinated sleep and wake-up across ECUs.</li>
+    <li>AUTOSAR NM: anyone who needs the bus sends periodic NM PDUs; silence → everyone sleeps.</li>
+    <li>EcuM (ECU life), BswM (rules), ComM (local needs), Nm/CanNm (cluster agreement), CanSM (hardware).</li>
+    <li>Network release and bus sleep are different moments — understand the timeline in Figure 13.3.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

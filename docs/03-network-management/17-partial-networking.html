@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>17 · Partial Networking — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR Partial Networking: partial network clusters (PNC), selective wake-up transceivers, CanNm PN filtering, EIRA/ERA and the ComM PNC state machine.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="17">
+<svg class="svg-defs" aria-hidden="true" focusable="false"><defs>
+<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwA" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-a" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-p" d="M0,0 L10,5 L0,10 z"/></marker>
+<marker id="arwR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="ah-r" d="M0,0 L10,5 L0,10 z"/></marker>
+</defs></svg>
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Chapter 17</span> Phase 3 · Network Management</div>
+  <h1>Partial Networking</h1>
+  <p class="lead">Classic NM is all-or-nothing: if the bus is awake, every ECU on it is awake. Partial Networking lets only the ECUs needed for a function wake up — saving energy during charging, remote services and parking — while the rest keep sleeping on an active bus.</p>
+  <div class="meta-row">
+    <span class="meta"><span class="level-dot adv"></span><b>Advanced</b></span>
+    <span class="meta">⏱ <b>6–8 h</b> study</span>
+    <span class="meta">📚 Prereq: <b>Chapters 14–16</b></span>
+  </div>
+</div>
+
+<div class="objectives">
+  <h4>After this chapter you can</h4>
+  <ul>
+    <li>Define PN, PNC and selective wake-up</li>
+    <li>Explain how PN information travels in NM PDUs</li>
+    <li>Describe CanNm PN filtering and EIRA/ERA</li>
+    <li>Draw the ComM PNC state machine</li>
+    <li>Know the role of the PNC gateway</li>
+    <li>List the main test cases for PN</li>
+  </ul>
+</div>
+
+<h2 id="idea">1. The idea</h2>
+<p>A <strong>Partial Network Cluster (PNC)</strong> is the set of ECUs that participate in one vehicle function across one or more buses — e.g. “charging”, “comfort”, “remote climate”. Each PNC has a number (<strong>PNC ID</strong>). An ECU can belong to several PNCs.</p>
+<p>When a function is needed, the ECU requesting it sets the PNC's bit in its NM PDUs. ECUs whose PNCs are not requested ignore these NM PDUs — and thanks to <strong>selective wake-up transceivers</strong> they do not even power up.</p>
+
+<figure class="figure" id="fig-17-1">
+<svg class="dg" viewBox="0 0 800 250" role="img" aria-label="Partial networking: only ECUs in the active PNC are awake on an active bus">
+  <path class="lnA" d="M40,48 V40 H335 V48"/><text class="c s b" x="187" y="32" style="fill:var(--d-hl-s)">PNC 18 · Charging — ACTIVE</text>
+  <path class="ln dash" d="M460,48 V40 H655 V48"/><text class="c s" x="557" y="32">PNC 20 · Comfort — not requested</text>
+  <rect class="hl" x="40" y="56" width="90" height="56" rx="8"/><text class="c s b" x="85" y="80">Gateway</text><text class="c xs" x="85" y="96">awake</text>
+  <rect class="hl" x="145" y="56" width="90" height="56" rx="8"/><text class="c s b" x="190" y="80">BMS</text><text class="c xs" x="190" y="96">awake</text>
+  <rect class="hl" x="250" y="56" width="90" height="56" rx="8"/><text class="c s b" x="295" y="80">Charger</text><text class="c xs" x="295" y="96">awake</text>
+  <rect class="hw" x="355" y="56" width="90" height="56" rx="8" opacity=".7"/><text class="c s b" x="400" y="80">Climate</text><text class="c xs" x="400" y="96">asleep zZ</text>
+  <rect class="hw" x="460" y="56" width="90" height="56" rx="8" opacity=".7"/><text class="c s b" x="505" y="80">Door FL</text><text class="c xs" x="505" y="96">asleep zZ</text>
+  <rect class="hw" x="565" y="56" width="90" height="56" rx="8" opacity=".7"/><text class="c s b" x="610" y="80">Seat</text><text class="c xs" x="610" y="96">asleep zZ</text>
+  <rect class="hw" x="670" y="56" width="90" height="56" rx="8" opacity=".7"/><text class="c s b" x="715" y="80">Display</text><text class="c xs" x="715" y="96">asleep zZ</text>
+  <g class="ln"><line x1="85" y1="112" x2="85" y2="150"/><line x1="190" y1="112" x2="190" y2="150"/><line x1="295" y1="112" x2="295" y2="150"/><line x1="400" y1="112" x2="400" y2="150"/><line x1="505" y1="112" x2="505" y2="150"/><line x1="610" y1="112" x2="610" y2="150"/><line x1="715" y1="112" x2="715" y2="150"/></g>
+  <g class="svc"><rect x="70" y="124" width="30" height="14" rx="3"/><rect x="175" y="124" width="30" height="14" rx="3"/><rect x="280" y="124" width="30" height="14" rx="3"/></g>
+  <g class="cdd"><rect x="385" y="124" width="30" height="14" rx="3"/><rect x="490" y="124" width="30" height="14" rx="3"/><rect x="595" y="124" width="30" height="14" rx="3"/><rect x="700" y="124" width="30" height="14" rx="3"/></g>
+  <line class="lnB" x1="30" y1="150" x2="770" y2="150"/>
+  <rect class="svc" x="40" y="168" width="12" height="10" rx="2"/><text class="xs" x="58" y="177">transceiver NORMAL (ECU powered)</text>
+  <rect class="cdd" x="250" y="168" width="12" height="10" rx="2"/><text class="xs" x="268" y="177">selective wake-up transceiver in low power, watching for a matching Wake-Up Frame</text>
+  <text class="s" x="40" y="204">Bus traffic: NM PDUs with PNI = 1 and PNC bit 18 set, plus the charging-related application frames.</text>
+  <text class="s" x="40" y="222">The selective transceivers of Climate, Door, Seat and Display check each frame against their WUF filter (ID + data mask);</text>
+  <text class="s" x="40" y="240">none matches PNC 20/22/24 bits, so these ECUs stay unpowered — saving several watts during hours of charging.</text>
+</svg>
+<figcaption><b>Figure 17.1 — Partial networking on one CAN bus.</b> Without PN, charging would wake all seven ECUs for hours. With PN only the PNC 18 members run. Small boxes on the stubs represent transceiver state (blue = normal, yellow = selective low-power).</figcaption>
+</figure>
+
+<h2 id="pdu">2. PN information in the NM PDU</h2>
+<p>PN requests travel in the <strong>user data</strong> of the NM PDU as a bit vector — one bit per PNC. The <strong>PNI bit</strong> (Partial Network Information, CBV bit 6) tells receivers that the PDU carries PN information. Configuration: <code>CanNmPnInfoOffset</code> (first byte) and <code>CanNmPnInfoLength</code> (number of bytes). By convention, <strong>PNC ID = bit position in the NM PDU</strong>: with offset 2, byte 2 bit 0 is PNC 16, byte 2 bit 2 is PNC 18, and so on.</p>
+
+<figure class="figure" id="fig-17-2">
+<svg class="dg" viewBox="0 0 800 330" role="img" aria-label="NM PDU with partial network information and the EIRA processing chain">
+  <g class="c xs b"><text x="85" y="20">Byte 0</text><text x="175" y="20">Byte 1</text><text x="265" y="20">Byte 2</text><text x="355" y="20">Byte 3</text><text x="445" y="20">Byte 4</text><text x="535" y="20">Byte 5</text><text x="625" y="20">Byte 6</text><text x="715" y="20">Byte 7</text></g>
+  <rect class="app" x="40" y="28" width="90" height="42"/><text class="c s b" x="85" y="46">NID</text><text class="c xs m" x="85" y="61">0x21</text>
+  <rect class="nm" x="130" y="28" width="90" height="42"/><text class="c s b" x="175" y="46">CBV</text><text class="c xs m" x="175" y="61">0x40 (PNI=1)</text>
+  <rect class="hl" x="220" y="28" width="180" height="42"/><text class="c s b" x="310" y="46">PN info (offset 2, length 2)</text><text class="c xs m" x="310" y="61">04 00</text>
+  <rect class="n" x="400" y="28" width="360" height="42"/><text class="c s" x="580" y="54" style="fill:var(--d-muted)">other user data</text>
+  <g class="c xs"><text x="232" y="90">23</text><text x="254" y="90">22</text><text x="276" y="90">21</text><text x="298" y="90">20</text><text x="320" y="90">19</text><text x="342" y="90">18</text><text x="364" y="90">17</text><text x="386" y="90">16</text></g>
+  <g class="n"><rect x="222" y="96" width="20" height="20"/><rect x="244" y="96" width="20" height="20"/><rect x="266" y="96" width="20" height="20"/><rect x="288" y="96" width="20" height="20"/><rect x="310" y="96" width="20" height="20"/><rect x="354" y="96" width="20" height="20"/><rect x="376" y="96" width="20" height="20"/></g>
+  <rect class="hl" x="332" y="96" width="20" height="20"/><text class="c xs b m" x="342" y="110">1</text>
+  <text class="xs" x="410" y="104">byte 2 = 0x04 → bit 2 → PNC 18 requested</text><text class="xs" x="410" y="118">(PNC numbers printed above each bit)</text>
+  <!-- processing chain -->
+  <rect class="hw" x="20" y="160" width="120" height="56" rx="8"/><text class="c s b" x="80" y="184">NM PDU Rx</text><text class="c xs" x="80" y="200">(and own Tx)</text>
+  <rect class="nm" x="170" y="150" width="190" height="76" rx="10"/><text class="c s b" x="265" y="172">CanNm PN filter</text><text class="c xs" x="265" y="190">PNI = 0 → normal NM</text><text class="c xs" x="265" y="204">PNI = 1 and (PN info &amp; FilterMask) = 0</text><text class="c xs" x="265" y="218">→ ignore (no timer restart)</text>
+  <rect class="nm" x="390" y="150" width="180" height="76" rx="10"/><text class="c s b" x="480" y="172">EIRA aggregation</text><text class="c xs" x="480" y="190">OR of all relevant PNC bits</text><text class="c xs" x="480" y="204">each bit reset after</text><text class="c xs" x="480" y="218">CanNmPnResetTime</text>
+  <rect class="svc" x="600" y="160" width="80" height="56" rx="8"/><text class="c s b" x="640" y="184">PduR</text><text class="c s b" x="640" y="200">→ COM</text>
+  <rect class="nm" x="700" y="160" width="80" height="56" rx="8"/><text class="c s b" x="740" y="184">ComM</text><text class="c xs" x="740" y="200">PNC SMs</text>
+  <g class="ln"><path d="M140,188 H168" marker-end="url(#arw)"/><path d="M360,188 H388" marker-end="url(#arw)"/><path d="M570,188 H598" marker-end="url(#arw)"/><path d="M680,188 H698" marker-end="url(#arw)"/></g>
+  <text class="c xs" x="590" y="146">EIRA signal (Rx)</text>
+  <rect class="nm" x="560" y="262" width="220" height="50" rx="8"/><text class="c s b" x="670" y="282">ComM: PNC 18 REQUESTED</text><text class="c xs" x="670" y="298">sets PNC request signal in COM</text>
+  <rect class="svc" x="300" y="262" width="220" height="50" rx="8"/><text class="c s b" x="410" y="282">COM → CanNm user data</text><text class="c xs" x="410" y="298">our Tx NM PDU carries bit 18</text>
+  <rect class="hw" x="40" y="262" width="220" height="50" rx="8"/><text class="c s b" x="150" y="282">Bus</text><text class="c xs" x="150" y="298">others' transceivers wake on bit 18</text>
+  <g class="lnP"><path d="M740,216 V260" marker-end="url(#arwP)"/><path d="M560,287 H522" marker-end="url(#arwP)"/><path d="M300,287 H262" marker-end="url(#arwP)"/></g>
+  <text class="xs" x="560" y="250">own request (Tx path)</text>
+</svg>
+<figcaption><b>Figure 17.2 — PN information and its processing.</b> Top: an NM PDU requesting PNC 18. Middle: receive path — CanNm filters and aggregates requests into the <strong>EIRA</strong> (External and Internal Requests Aggregated) bit vector, delivered to ComM as a COM signal. Bottom: transmit path — ComM's own PNC requests are written via COM into our NM PDU's user data.</figcaption>
+</figure>
+
+<div class="table-wrap"><table>
+<thead><tr><th>Concept</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><b>PN filter mask</b> (<code>CanNmPnFilterMaskByte</code>)</td><td>Which PNC bits are relevant for this ECU. NM PDUs with PNI=1 but only irrelevant bits do not keep this ECU awake.</td></tr>
+<tr><td><b>EIRA</b></td><td>External and Internal Requests Aggregated: all relevant PNC requests seen on any channel (Rx + own Tx). Used by every PN ECU to know which PNCs are active.</td></tr>
+<tr><td><b>ERA</b></td><td>External Requests Aggregated, <em>per channel</em>, only from received PDUs. Used by PNC gateways to know which side requested a PNC.</td></tr>
+<tr><td><b>Reset timer</b> (<code>CanNmPnResetTime</code>)</td><td>A PNC bit in EIRA/ERA is cleared if not refreshed by an NM PDU within this time (slightly longer than the NM cycle).</td></tr>
+<tr><td><b>All NM messages keep awake</b> (<code>CanNmAllNmMessagesKeepAwake</code>)</td><td>Disable PN filtering — typical for gateways and for ECUs that must always follow the whole cluster.</td></tr>
+</tbody></table></div>
+
+<h2 id="pnc-sm">3. The ComM PNC state machine</h2>
+<p>With <code>ComMPncSupport</code>, ComM runs one state machine per PNC in addition to the channel state machines. Users can be mapped to PNCs instead of (or in addition to) channels. A channel stays requested as long as any of its PNCs is in <code>PNC_REQUESTED</code>.</p>
+
+<figure class="figure" id="fig-17-3">
+<svg class="dg" viewBox="0 0 780 260" role="img" aria-label="ComM PNC state machine">
+  <rect class="hw" x="20" y="96" width="180" height="60" rx="12"/><text class="c b" x="110" y="122">PNC_NO_</text><text class="c b" x="110" y="138">COMMUNICATION</text>
+  <rect class="frame" x="260" y="16" width="500" height="232" rx="14"/><text class="s b" x="272" y="34">PNC_FULL_COMMUNICATION</text>
+  <rect class="nm" x="290" y="50" width="180" height="56" rx="10"/><text class="c b" x="380" y="74">PNC_REQUESTED</text><text class="c xs" x="380" y="92">own user requests → bit sent</text>
+  <rect class="cdd" x="560" y="50" width="180" height="56" rx="10"/><text class="c b" x="650" y="74">PNC_READY_SLEEP</text><text class="c xs" x="650" y="92">only others request (EIRA = 1)</text>
+  <rect class="rte" x="420" y="172" width="190" height="56" rx="10"/><text class="c b" x="515" y="196">PNC_PREPARE_SLEEP</text><text class="c xs" x="515" y="214">ComMPncPrepareSleepTimer</text>
+  <path class="lnP" d="M200,108 C240,108 250,78 288,78" marker-end="url(#arwP)"/><text class="xs b" x="206" y="88" style="fill:var(--d-nm-s)">user request</text>
+  <path class="lnA" d="M200,130 C320,140 480,120 558,96" marker-end="url(#arwA)"/><text class="xs b" x="214" y="160" style="fill:var(--d-hl-s)">EIRA bit = 1</text>
+  <path class="ln" d="M470,62 H558" marker-end="url(#arw)"/><text class="c xs" x="514" y="46">all users released</text>
+  <path class="ln" d="M558,86 H472" marker-end="url(#arw)"/><text class="c xs" x="514" y="80">user request</text>
+  <path class="ln" d="M670,106 V170 H612" marker-end="url(#arw)"/><text class="xs" x="676" y="146">EIRA bit = 0</text>
+  <path class="ln" d="M590,172 C610,140 600,120 600,108" marker-end="url(#arw)"/>
+  <path class="ln" d="M440,172 C420,140 400,120 395,108" marker-end="url(#arw)"/><text class="e xs" x="420" y="150">user request</text>
+  <path class="lnR" d="M420,214 H330 C250,214 160,214 110,158" marker-end="url(#arwR)"/><text class="xs b" x="232" y="236" style="fill:var(--d-mcal-s)">prepare-sleep timer expired</text>
+  <text class="xs" x="612" y="132">EIRA = 1</text>
+</svg>
+<figcaption><b>Figure 17.3 — ComM PNC state machine (simplified).</b> REQUESTED: this ECU needs the PNC and sets its bit. READY_SLEEP: others need it. PREPARE_SLEEP: nobody requests it anymore; after a short timer the PNC is released. Not drawn: a PNC wake-up indication (<code>ComM_EcuM_PNCWakeUpIndication</code>) moves NO_COMMUNICATION directly to PREPARE_SLEEP. Synchronized PNC shutdown across gateways was added in newer releases.</figcaption>
+</figure>
+
+<h2 id="gateway">4. PNC gateways</h2>
+<p>A PNC may span several buses. A <strong>PNC gateway</strong> (<code>ComMPncGatewayType</code> = ACTIVE or PASSIVE per channel) mirrors PNC requests: if PNC 18 is requested on CAN1 (ERA of CAN1), the gateway requests PNC 18 on CAN2 by setting the bit in its own NM PDUs there. Without this, the charging ECUs on the other bus would never wake. Active gateway channels forward requests; passive ones only listen.</p>
+
+<h2 id="hw">5. Selective wake-up hardware</h2>
+<ul>
+  <li>Transceivers according to ISO 11898-2:2016 (formerly 11898-5/-6) decode CAN frames in low-power mode and compare them with a configured <strong>Wake-Up Frame</strong> (ID, ID mask, DLC, data mask).</li>
+  <li>Configured in CanTrcv (<code>CanTrcvPnEnabled</code>, <code>CanTrcvPnFrameCanId</code>, <code>CanTrcvPnFrameCanIdMask</code>, data mask bytes, baud rate).</li>
+  <li>CanSM handles PN-specific steps: clearing wake-up flags (<code>CanIf_ClearTrcvWufFlag</code>), checking for transceiver errors (<code>CanIf_CheckTrcvWakeFlag</code>), and confirming PN availability (<code>CanNm_ConfirmPnAvailability</code>) once the transceiver works.</li>
+  <li>On frame errors (e.g. CAN FD frames a classic-only transceiver can't decode), transceivers fall back to normal wake-up — a classic integration pitfall when introducing CAN FD on a PN network.</li>
+</ul>
+
+<h2 id="testing">6. What to test</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>#</th><th>Test case</th><th>Expected</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Send NM PDUs with PNI=1 and only foreign PNC bits</td><td>ECU stays asleep (current stays at sleep level)</td></tr>
+<tr><td>2</td><td>Send NM PDU with a relevant PNC bit</td><td>ECU wakes, joins network, EIRA bit set, ComM PNC READY_SLEEP</td></tr>
+<tr><td>3</td><td>Stop the relevant bit while other NM PDUs continue</td><td>After reset time + prepare-sleep timer the ECU releases and goes to sleep on an active bus</td></tr>
+<tr><td>4</td><td>Local request of a PNC</td><td>Own NM PDUs contain the bit; other PNC members wake</td></tr>
+<tr><td>5</td><td>NM PDU with PNI=0</td><td>Classic behaviour: every NM node stays awake</td></tr>
+<tr><td>6</td><td>Malformed/FD frames on the bus while asleep</td><td>Transceiver behaves per spec (fallback wake-up), no permanent wake-up loop</td></tr>
+<tr><td>7</td><td>Gateway: request PNC on bus A</td><td>Gateway requests same PNC on bus B within the specified time</td></tr>
+</tbody></table></div>
+
+<h2 id="quiz">Check yourself</h2>
+<div class="quiz">
+  <details><summary>An NM PDU has PNI=1 and PN info <code>00 00</code>. What does a PN-enabled ECU do with it?</summary><div><p>It ignores it for NM purposes (doesn't restart the NM-Timeout, doesn't leave Bus-Sleep) because no relevant PNC is requested.</p></div></details>
+  <details><summary>What is the difference between EIRA and ERA?</summary><div><p>EIRA aggregates internal and external requests over all channels (used by every PN ECU); ERA aggregates only external requests per channel (used by PNC gateways to decide forwarding).</p></div></details>
+  <details><summary>Why does PN require special transceivers?</summary><div><p>Ordinary transceivers wake the ECU on any bus activity. To stay unpowered while the bus is active, the transceiver itself must decode frames and wake only on matching wake-up frames.</p></div></details>
+</div>
+
+<div class="takeaways">
+  <h3>Key takeaways</h3>
+  <ul>
+    <li>PNCs group ECUs per function; PN lets non-participants sleep on an active bus.</li>
+    <li>PNC requests are bits in NM PDU user data; PNI flags their presence.</li>
+    <li>CanNm filters and aggregates (EIRA/ERA); ComM runs a state machine per PNC.</li>
+    <li>Selective wake-up transceivers and PNC gateways make it work across the vehicle.</li>
+  </ul>
+</div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

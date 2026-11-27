@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resources &amp; Specifications — AUTOSAR ComStack &amp; NM Roadmap</title>
+<meta name="description" content="AUTOSAR specifications, ISO standards, books, tools and open-source projects for learning the communication stack and network management.">
+<link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../../assets/css/style.css">
+<script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
+</head>
+<body data-root="../../" data-page="B">
+<div class="sidebar-overlay"></div>
+<div class="layout">
+<aside class="sidebar" id="sidebar"></aside>
+<div class="main-col">
+<header class="topbar" id="topbar"></header>
+<main class="content" id="content">
+
+<div class="chapter-hero">
+  <div class="eyebrow"><span class="pill">Appendix B</span> Reference</div>
+  <h1>Resources &amp; Specifications</h1>
+  <p class="lead">The primary sources behind this roadmap and where to go deeper: the AUTOSAR specifications in reading order, the ISO standards they build on, books, tools and open-source projects for practice.</p>
+</div>
+
+<h2 id="how-to-read">1. How to read an AUTOSAR SWS</h2>
+<p>All AUTOSAR specifications are free to download from <a href="https://www.autosar.org/" rel="noopener">autosar.org</a> (Standards → Classic Platform → choose a release). Each <em>Software Specification</em> (SWS) follows the same template — knowing it saves hours:</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Chapter</th><th>Content</th><th>Read it when…</th></tr></thead>
+<tbody>
+<tr><td>1–4</td><td>Introduction, acronyms, related documents, constraints</td><td>Always skim — limitations are often hidden in chapter 4</td></tr>
+<tr><td>5</td><td>Dependencies to other modules, file structure</td><td>Integrating the module</td></tr>
+<tr><td><b>7</b></td><td><b>Functional specification</b> — the behaviour, with requirement IDs like <code>[SWS_CanNm_00xxx]</code></td><td>Understanding how it works (start here)</td></tr>
+<tr><td>8</td><td>API specification — types, functions, callbacks, scheduled functions</td><td>Writing/debugging integration code</td></tr>
+<tr><td>9</td><td>Sequence diagrams</td><td>Visualizing interactions</td></tr>
+<tr><td><b>10</b></td><td><b>Configuration specification</b> — every container and parameter</td><td>Configuring the module in a tool</td></tr>
+</tbody></table></div>
+<div class="callout tip"><div class="callout-title">Release matters</div>
+<p>Download the release your project uses (e.g. 4.2.2, 4.4.0, R20-11). API signatures and some behaviour differ between releases. From R22-11 Classic documents are prefixed <code>AUTOSAR_CP_</code>.</p></div>
+
+<h2 id="specs">2. Specification reading list (in roadmap order)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Document</th><th>Topic</th><th>Chapter</th></tr></thead>
+<tbody>
+<tr><td><code>AUTOSAR_EXP_LayeredSoftwareArchitecture</code></td><td>The big picture of all BSW modules and layers — the best first document</td><td>02, 04</td></tr>
+<tr><td><code>AUTOSAR_EXP_VFB</code>, <code>AUTOSAR_TPS_SoftwareComponentTemplate</code></td><td>VFB, SWCs, ports, interfaces</td><td>03</td></tr>
+<tr><td><code>AUTOSAR_SWS_RTE</code></td><td>RTE API and behaviour (very large — use as reference)</td><td>03</td></tr>
+<tr><td><code>AUTOSAR_TR_Methodology</code>, <code>AUTOSAR_TPS_SystemTemplate</code>, <code>AUTOSAR_TPS_ECUConfiguration</code></td><td>Methodology, system description, ECUC</td><td>05</td></tr>
+<tr><td><code>AUTOSAR_SWS_CANDriver</code>, <code>AUTOSAR_SWS_CANInterface</code>, <code>AUTOSAR_SWS_CANTransceiverDriver</code></td><td>Can, CanIf, CanTrcv</td><td>07</td></tr>
+<tr><td><code>AUTOSAR_SWS_PDURouter</code></td><td>PduR</td><td>08</td></tr>
+<tr><td><code>AUTOSAR_SWS_COM</code></td><td>COM</td><td>09</td></tr>
+<tr><td><code>AUTOSAR_SWS_CANTransportLayer</code>, <code>AUTOSAR_SWS_DiagnosticCommunicationManager</code></td><td>CanTp, Dcm</td><td>10</td></tr>
+<tr><td><code>AUTOSAR_SWS_LINInterface</code>, <code>AUTOSAR_SWS_FlexRayInterface</code>, <code>AUTOSAR_SWS_SocketAdaptor</code>, <code>AUTOSAR_SWS_TcpIp</code></td><td>Other buses</td><td>11</td></tr>
+<tr><td><code>AUTOSAR_SWS_IPDUMultiplexer</code>, <code>AUTOSAR_SWS_SecureOnboardCommunication</code>, <code>AUTOSAR_PRS_E2EProtocol</code></td><td>IpduM, SecOC, E2E</td><td>12</td></tr>
+<tr><td><code>AUTOSAR_SWS_ECUStateManager</code>, <code>AUTOSAR_SWS_BSWModeManager</code></td><td>EcuM, BswM</td><td>13, 16, 18</td></tr>
+<tr><td><code>AUTOSAR_SWS_COMManager</code></td><td>ComM (incl. PNC state machine)</td><td>14, 17</td></tr>
+<tr><td><code>AUTOSAR_SWS_NetworkManagementInterface</code>, <code>AUTOSAR_SWS_CANNetworkManagement</code></td><td>Nm, CanNm</td><td>15, 17</td></tr>
+<tr><td><code>AUTOSAR_SWS_CANStateManager</code></td><td>CanSM</td><td>16</td></tr>
+</tbody></table></div>
+<p class="s" style="color:var(--text-muted);font-size:.85rem">Exact document names can vary slightly between releases; search the release's document list for the module name.</p>
+
+<h2 id="iso">3. Underlying standards</h2>
+<ul class="res-list">
+  <li><b>ISO 11898-1 / -2</b><span>CAN data link layer (incl. CAN FD) / high-speed physical layer incl. selective wake-up (2016 edition).</span></li>
+  <li><b>ISO 15765-2</b><span>Transport protocol on CAN (ISO-TP) — the basis of CanTp.</span></li>
+  <li><b>ISO 14229-1</b><span>Unified Diagnostic Services (UDS) — the services Dcm implements.</span></li>
+  <li><b>ISO 13400</b><span>Diagnostics over IP (DoIP).</span></li>
+  <li><b>ISO 17987</b><span>LIN (successor of the LIN 2.x specification).</span></li>
+  <li><b>ISO 26262 / ISO/SAE 21434</b><span>Functional safety / cybersecurity — the “why” behind E2E and SecOC.</span></li>
+</ul>
+
+<h2 id="books">4. Books</h2>
+<ul class="res-list">
+  <li><b>“CAN System Engineering — From Theory to Practical Applications”, W. Lawrenz (Springer)</b><span>Deep reference for CAN physical layer, protocol and system design.</span></li>
+  <li><b>“Controller Area Network”, K. Etschberger</b><span>Classic introduction to CAN protocols and applications.</span></li>
+  <li><b>“AUTOSAR Compendium – Part 1: Application &amp; RTE”, O. Kindel, M. Friedrich</b><span>Practical explanation of SWCs, RTE and the methodology.</span></li>
+  <li><b>Bosch “Automotive Electrics and Automotive Electronics”</b><span>Broad background on vehicle electronics, networks and ECUs.</span></li>
+</ul>
+
+<h2 id="tools">5. Tools and open-source projects</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Name</th><th>Use</th><th>Where</th></tr></thead>
+<tbody>
+<tr><td><b>python-can</b></td><td>Python CAN interface library (SocketCAN, PCAN, Vector, Kvaser, virtual…)</td><td><a href="https://python-can.readthedocs.io/" rel="noopener">python-can.readthedocs.io</a></td></tr>
+<tr><td><b>cantools</b></td><td>Parse DBC/ARXML/KCD, encode/decode messages, generate C code</td><td><a href="https://pypi.org/project/cantools/" rel="noopener">pypi.org/project/cantools</a></td></tr>
+<tr><td><b>can-isotp</b></td><td>ISO-TP implementation in Python (for UDS experiments)</td><td><a href="https://pypi.org/project/can-isotp/" rel="noopener">pypi.org/project/can-isotp</a></td></tr>
+<tr><td><b>can-utils</b></td><td>Linux SocketCAN tools: candump, cansend, cangen, isotpsend…</td><td><a href="https://github.com/linux-can/can-utils" rel="noopener">github.com/linux-can/can-utils</a></td></tr>
+<tr><td><b>opendbc</b></td><td>Large collection of real-world DBC files for practice</td><td><a href="https://github.com/commaai/opendbc" rel="noopener">github.com/commaai/opendbc</a></td></tr>
+<tr><td><b>BUSMASTER</b></td><td>Open-source CAN/LIN analysis and simulation tool (Windows)</td><td><a href="https://github.com/rbei-etas/busmaster" rel="noopener">github.com/rbei-etas/busmaster</a></td></tr>
+<tr><td><b>SavvyCAN</b></td><td>Open-source cross-platform CAN analysis tool</td><td><a href="https://github.com/collin80/SavvyCAN" rel="noopener">github.com/collin80/SavvyCAN</a></td></tr>
+<tr><td><b>Wireshark</b></td><td>Ethernet, SOME/IP, DoIP and SocketCAN analysis</td><td><a href="https://www.wireshark.org/" rel="noopener">wireshark.org</a></td></tr>
+<tr><td><b>Commercial</b></td><td>Vector CANoe/CANalyzer/DaVinci, EB tresos, ETAS ISOLAR/RTA, Lauterbach TRACE32 — ask about evaluation/student licenses</td><td>vendor websites</td></tr>
+</tbody></table></div>
+
+<h2 id="practice">6. Practice ideas beyond the labs</h2>
+<ul>
+  <li>Take a DBC from opendbc, pick five messages and write their COM configuration (positions, endianness, cycle, timeout) by hand — then compare with <code>cantools dump</code>.</li>
+  <li>Record your own car's OBD port traffic (only listen; never transmit on a real vehicle bus) and identify cyclic vs event frames — many modern cars gate this behind a gateway.</li>
+  <li>Read <code>[SWS_CanNm_…]</code> requirements in chapter 7 of the CanNm SWS and map each to a line of the Lab 3 simulator — then implement the missing ones.</li>
+  <li>Join automotive embedded communities and AUTOSAR-related discussions to see real-world problems.</li>
+</ul>
+
+<div class="callout warn"><div class="callout-title">Safety note</div>
+<p>Never transmit frames on a real vehicle's bus while driving or without understanding the consequences — you can trigger unintended actuator behaviour or DTCs. Practise on virtual buses and development boards.</p></div>
+
+</main>
+<nav class="pager" id="pager"></nav>
+<footer class="site-footer" id="footer"></footer>
+</div>
+<aside class="toc" id="toc"></aside>
+</div>
+<script src="../../assets/js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+# Local-only files (not part of the published site)
+.claude/
+dist/
+__pycache__/
+*.pyc
+labs/lab01_signal_packing/signal_packing
+labs/lab01_signal_packing/signal_packing.exe
