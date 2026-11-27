@@ -6,7 +6,7 @@
 <title>17 · Partial Networking — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="AUTOSAR Partial Networking: partial network clusters (PNC), selective wake-up transceivers, CanNm PN filtering, EIRA/ERA and the ComM PNC state machine.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
+<link rel="stylesheet" href="../../assets/css/style.css?v=29232e0127">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="17">
@@ -132,7 +132,7 @@
   <path class="ln" d="M670,106 V170 H612" marker-end="url(#arw)"/><text class="xs" x="676" y="146">EIRA bit = 0</text>
   <path class="ln" d="M590,172 C610,140 600,120 600,108" marker-end="url(#arw)"/>
   <path class="ln" d="M440,172 C420,140 400,120 395,108" marker-end="url(#arw)"/><text class="e xs" x="420" y="150">user request</text>
-  <path class="lnR" d="M420,214 H330 C250,214 160,214 110,158" marker-end="url(#arwR)"/><text class="xs b" x="232" y="236" style="fill:var(--d-mcal-s)">prepare-sleep timer expired</text>
+  <path class="lnR" d="M420,214 H330 C250,214 160,214 110,158" marker-end="url(#arwR)"/><text class="xs b" x="104" y="236" style="fill:var(--d-mcal-s)">prepare-sleep timer expired</text>
   <text class="xs" x="612" y="132">EIRA = 1</text>
 </svg>
 <figcaption><b>Figure 17.3 — ComM PNC state machine (simplified).</b> REQUESTED: this ECU needs the PNC and sets its bit. READY_SLEEP: others need it. PREPARE_SLEEP: nobody requests it anymore; after a short timer the PNC is released. Not drawn: a PNC wake-up indication (<code>ComM_EcuM_PNCWakeUpIndication</code>) moves NO_COMMUNICATION directly to PREPARE_SLEEP. Synchronized PNC shutdown across gateways was added in newer releases.</figcaption>
@@ -185,6 +185,6 @@
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3fef518f4e"></script>
+<script src="../../assets/js/main.js?v=29232e0127"></script>
 </body>
 </html>

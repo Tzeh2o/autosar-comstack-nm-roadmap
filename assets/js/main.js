@@ -87,8 +87,15 @@
     sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
     moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>',
     top: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
-    home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>'
+    home: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    focus: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/></svg>'
   };
+
+  /* First chapter not yet marked as complete (the one to study next) */
+  function nextChapter() {
+    for (var i = 0; i < CHAPTERS.length; i++) { if (!isDone(CHAPTERS[i].n)) return CHAPTERS[i]; }
+    return null;
+  }
 
   /* ---- Sidebar ---------------------------------------------------------- */
   function buildSidebar() {
@@ -101,14 +108,17 @@
     h += '<div class="sb-search"><input type="search" id="sb-filter" placeholder="Filter chapters…" aria-label="Filter chapters"></div>';
     h += '<nav class="sb-nav" aria-label="Chapters">';
     h += '<a class="sb-home' + (PAGE === 'home' ? ' active' : '') + '" href="' + ROOT + 'index.html">' + ICON.home + ' Overview &amp; Contents</a>';
+    /* Only the phase you are in (or, on the start page, the phase of your next
+       chapter) is open by default; phases you open or close yourself are remembered. */
+    var upNext = nextChapter();
     NAV.forEach(function (ph) {
-      var isCur = current && current.phase === ph;
-      var col = collapsed[ph.id] && !isCur;
+      var isCur = current ? current.phase === ph : !!(upNext && upNext.phase === ph);
+      var col = Object.prototype.hasOwnProperty.call(collapsed, ph.id) ? (collapsed[ph.id] && !isCur) : !isCur;
       var cnt = ph.items.filter(function (i) { return isDone(i.n); }).length;
       h += '<div class="sb-phase' + (col ? ' collapsed' : '') + '" data-phase="' + ph.id + '">';
       h += '<button class="sb-phase-btn" type="button">' + esc(ph.title) +
            (ph.id !== 'ap' ? ' <span class="sb-phase-count">' + cnt + '/' + ph.items.length + '</span>' : '') +
-           '<span class="chev">&#9660;</span></button><ul class="sb-list">';
+           '<span class="chev" aria-hidden="true"></span></button><ul class="sb-list">';
       ph.items.forEach(function (it) {
         var cls = 'sb-link' + (it === current ? ' active' : '') + (isDone(it.n) ? ' done' : '');
         h += '<li><a class="' + cls + '" href="' + ROOT + it.h + '" data-t="' + esc(it.t.toLowerCase()) + '">' +
@@ -162,9 +172,12 @@
     tb.innerHTML = '<button class="icon-btn menu-btn" type="button" aria-label="Open navigation">' + ICON.menu + '</button>' +
       '<div class="crumbs">' + crumbs + '</div>' +
       '<div class="topbar-actions">' +
-      '<button class="icon-btn" id="theme-btn" type="button" aria-label="Toggle dark mode"></button>' +
-      '<button class="icon-btn" id="top-btn" type="button" aria-label="Back to top">' + ICON.top + '</button></div>';
+      '<button class="icon-btn focus-btn" id="focus-btn" type="button" aria-label="Focus mode: hide the side panels" title="Focus mode (F)">' + ICON.focus + '</button>' +
+      '<button class="icon-btn" id="theme-btn" type="button" aria-label="Toggle dark mode" title="Light / dark"></button>' +
+      '<button class="icon-btn" id="top-btn" type="button" aria-label="Back to top" title="Back to top">' + ICON.top + '</button></div>' +
+      '<span class="read-progress" id="read-progress"></span>';
     tb.querySelector('.menu-btn').addEventListener('click', function () { body.classList.toggle('nav-open'); });
+    document.getElementById('focus-btn').addEventListener('click', function () { setFocus(!body.classList.contains('focus')); });
     var ov = document.querySelector('.sidebar-overlay');
     if (ov) ov.addEventListener('click', function () { body.classList.remove('nav-open'); });
     document.getElementById('top-btn').addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
@@ -201,22 +214,14 @@
     var toc = document.getElementById('toc');
     if (!toc) return;
     var links = [];
+    /* Keep the outline short: main sections only */
+    heads = Array.prototype.filter.call(main.querySelectorAll('h2'), function (hd) { return !hd.closest('.takeaways, .complete-card'); });
     var h = '<p class="toc-title">On this page</p><ul>';
     heads.forEach(function (hd) {
-      if (hd.closest('.takeaways, .complete-card')) return;
       var txt = hd.textContent.replace(/#$/, '').trim();
-      h += '<li><a class="' + (hd.tagName === 'H3' ? 'lvl3' : 'lvl2') + '" href="#' + hd.id + '">' + esc(txt) + '</a></li>';
+      h += '<li><a class="lvl2" href="#' + hd.id + '">' + esc(txt) + '</a></li>';
     });
     h += '</ul>';
-    var figs = main.querySelectorAll('figure.figure[id]');
-    if (figs.length) {
-      h += '<div class="toc-figs"><p class="toc-title">Schemas on this page</p><ul>';
-      figs.forEach(function (f) {
-        var b = f.querySelector('figcaption b');
-        h += '<li><a href="#' + f.id + '">' + esc(b ? b.textContent.replace(/[—:.\s]+$/, '') : f.id) + '</a></li>';
-      });
-      h += '</ul></div>';
-    }
     toc.innerHTML = h;
     links = Array.prototype.slice.call(toc.querySelectorAll(':scope > ul a'));
     if (!('IntersectionObserver' in window) || !links.length) return;
@@ -350,8 +355,37 @@
     });
   }
 
+  /* ---- Focus mode, reading progress, "continue" button ------------------- */
+  function setFocus(on) {
+    body.classList.toggle('focus', !!on);
+    var b = document.getElementById('focus-btn');
+    if (b) { b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+    store.set('ar-focus', !!on);
+  }
+  function trackReading() {
+    var bar = document.getElementById('read-progress');
+    if (!bar) return;
+    function update() {
+      var max = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (max > 0 ? Math.min(100, window.scrollY / max * 100) : 0) + '%';
+    }
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update);
+    update();
+  }
+  function buildContinue() {
+    var b = document.getElementById('continue-btn');
+    if (!b) return;
+    var nx = nextChapter();
+    var started = CHAPTERS.some(function (c) { return isDone(c.n); });
+    if (!nx) { b.textContent = 'All chapters completed — review Phase 5 →'; b.href = ROOT + CHAPTERS[CHAPTERS.length - 1].h; return; }
+    b.href = ROOT + nx.h;
+    b.textContent = (started ? 'Continue with ' : 'Start with ') + nx.n + ' · ' + nx.t + ' →';
+  }
+
   /* ---- Boot ------------------------------------------------------------- */
   function boot() {
+    setFocus(store.get('ar-focus', false));
     enableFigureZoom();
     buildSidebar();
     buildTopbar();
@@ -361,9 +395,14 @@
     buildFooter();
     highlightAll();
     refreshProgress();
+    setFocus(store.get('ar-focus', false));   /* again, now that the topbar button exists */
+    trackReading();
+    buildContinue();
     document.addEventListener('keydown', function (e) {
+      var typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName);
       if (e.key === 'Escape') { body.classList.remove('nav-open'); closeZoom(); }
-      if (e.key === '/' && document.activeElement.tagName !== 'INPUT') {
+      if ((e.key === 'f' || e.key === 'F') && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) setFocus(!body.classList.contains('focus'));
+      if (e.key === '/' && !typing) {
         var f = document.getElementById('sb-filter'); if (f) { e.preventDefault(); body.classList.add('nav-open'); f.focus(); }
       }
     });

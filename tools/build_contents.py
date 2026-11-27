@@ -62,7 +62,7 @@ def build():
         files = sorted((ROOT / "docs" / folder).glob("*.html"))
         chapters = [(f, parse(f)) for f in files]
         n_figs = sum(len(c["figures"]) for _, c in chapters)
-        meta = f"{weeks} · {len(chapters)} {'chapters' if num.isdigit() else 'pages'}" + (f" · {n_figs} schemas" if n_figs else "")
+        meta = f"{weeks} · {len(chapters)} {'chapters' if num.isdigit() else 'pages'}" + (f" · {n_figs} diagrams" if n_figs else "")
         out = [f'<div class="phase-block" id="phase-{num.lower()}">',
                f'  <div class="phase-head"><span class="ph-num {cls}">{num}</span><div><h3>{"Phase " + num + " · " if num.isdigit() else ""}{name}</h3><p>{desc}</p></div><span class="ph-meta">{meta}</span></div>',
                '  <ol class="toc-chapters">']
@@ -70,17 +70,20 @@ def build():
             rel = f.relative_to(ROOT).as_posix()
             chips = [f'<a href="{rel}#{sid}">{stitle}</a>' for sid, stitle in c["sections"]]
             chips += [f'<a class="fig" href="{rel}#{fid}">Fig {fnum}</a>' for fid, fnum, _ in c["figures"]]
-            out.append(f'    <li><span class="cn">{c["page"]}</span><div><a class="ct" href="{rel}">{c["h1"]}</a>'
-                       f'<span class="done-mark" data-done-for="{c["page"]}" style="display:none">✓ completed</span></div>'
-                       f'<span class="cd">{c["desc"]}</span><span class="cs">{"".join(chips)}</span></li>')
+            label = "Sections and diagrams" if c["figures"] else "Sections"
+            out.append(f'    <li><span class="cn">{c["page"]}</span><div class="cmain"><a class="ct" href="{rel}">{c["h1"]}</a>'
+                       f'<span class="done-mark" data-done-for="{c["page"]}" style="display:none">✓ completed</span>'
+                       f'<span class="cd">{c["desc"]}</span>'
+                       f'<details><summary>{label}</summary><span class="cs">{"".join(chips)}</span></details></div></li>')
             for fid, fnum, ftitle in c["figures"]:
                 fig_rows.append(f'<tr><td>{fnum}</td><td><a href="{rel}#{fid}">{ftitle}</a></td>'
                                 f'<td><a href="{rel}">{c["page"]} · {c["h1"]}</a></td></tr>')
         out += ["  </ol>", "</div>"]
         contents.append("\n".join(out))
 
-    figures = ('<div class="table-wrap"><table class="fig-table"><thead><tr><th>Fig.</th><th>Schema</th><th>Chapter</th></tr></thead><tbody>\n'
-               + "\n".join(fig_rows) + "\n</tbody></table></div>")
+    figures = (f'<details class="more-block"><summary>Show all {len(fig_rows)} diagrams</summary>\n'
+               '<div class="table-wrap"><table class="fig-table"><thead><tr><th>Fig.</th><th>Diagram</th><th>Chapter</th></tr></thead><tbody>\n'
+               + "\n".join(fig_rows) + "\n</tbody></table></div>\n</details>")
     new = re.sub(r"<!--CONTENTS:BEGIN-->.*?<!--CONTENTS:END-->",
                  lambda _: "<!--CONTENTS:BEGIN-->\n" + "\n".join(contents) + "\n<!--CONTENTS:END-->", index_src, flags=re.S)
     new = re.sub(r"<!--FIGURES:BEGIN-->.*?<!--FIGURES:END-->",

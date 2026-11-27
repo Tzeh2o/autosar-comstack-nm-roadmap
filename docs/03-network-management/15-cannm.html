@@ -6,7 +6,7 @@
 <title>15 · CanNm &amp; the Nm Interface — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="AUTOSAR CAN Network Management in depth: state machine, NM PDU and Control Bit Vector, timers, timing diagram, features and the generic Nm interface with NM coordinator.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
+<link rel="stylesheet" href="../../assets/css/style.css?v=29232e0127">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="15">
@@ -94,7 +94,7 @@
 
 <h2 id="pdu">3. The NM PDU</h2>
 <figure class="figure" id="fig-15-2">
-<svg class="dg" viewBox="0 0 800 250" role="img" aria-label="CanNm NM PDU layout and control bit vector">
+<svg class="dg" viewBox="0 0 800 256" role="img" aria-label="CanNm NM PDU layout and control bit vector">
   <g class="c xs b"><text x="85" y="22">Byte 0</text><text x="175" y="22">Byte 1</text><text x="265" y="22">Byte 2</text><text x="355" y="22">Byte 3</text><text x="445" y="22">Byte 4</text><text x="535" y="22">Byte 5</text><text x="625" y="22">Byte 6</text><text x="715" y="22">Byte 7</text></g>
   <rect class="app" x="40" y="30" width="90" height="44"/><text class="c s b" x="85" y="50">Source</text><text class="c s b" x="85" y="64">Node ID</text>
   <rect class="nm" x="130" y="30" width="90" height="44"/><text class="c s b" x="175" y="50">Control Bit</text><text class="c s b" x="175" y="64">Vector</text>
@@ -111,7 +111,8 @@
   <rect class="nm" x="670" y="122" width="90" height="52"/><text class="c xs b" x="715" y="144">RMR</text><text class="c xs" x="715" y="158">Repeat Message</text><text class="c xs" x="715" y="170">Request</text>
   <text class="xs" x="40" y="200">Example trace: ID 0x512  12 10 00 00 00 00 00 00  → node 0x12, CBV = 0x10 (Active Wake-up bit set), no user data</text>
   <text class="xs" x="40" y="216">ID 0x50A  0A 01 …  → node 0x0A sets Repeat Message Request: all nodes go (back) to Repeat Message State</text>
-  <text class="xs" x="40" y="232">NID/CBV positions are configurable (CanNmPduNidPosition / CanNmPduCbvPosition: byte 0, byte 1 or off). Bit usage beyond RMR/CSR/AW/PNI depends on the release.</text>
+  <text class="xs" x="40" y="232">NID/CBV positions are configurable (CanNmPduNidPosition, CanNmPduCbvPosition: byte 0, byte 1 or off).</text>
+  <text class="xs" x="40" y="246">Bit usage beyond RMR, CSR, AW and PNI depends on the release.</text>
 </svg>
 <figcaption><b>Figure 15.2 — NM PDU layout.</b> The CAN ID of an NM PDU is usually <code>base + node ID</code> (e.g. 0x500 + 0x12). Receivers accept the whole NM range in one BasicCAN object. The Active Wake-up bit tells others that this node woke the network actively — useful for diagnosing “who keeps waking my car?”.</figcaption>
 </figure>
@@ -234,6 +235,6 @@ Nm_PassiveStartUp(NmConf_NmChannelConfig_CAN_Body);  /* -&gt; CanNm_PassiveStart
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3fef518f4e"></script>
+<script src="../../assets/js/main.js?v=29232e0127"></script>
 </body>
 </html>

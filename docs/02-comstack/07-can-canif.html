@@ -6,7 +6,7 @@
 <title>07 · CAN Driver, CanIf &amp; CanTrcv — AUTOSAR ComStack &amp; NM Roadmap</title>
 <meta name="description" content="AUTOSAR Can driver, CAN Interface (CanIf) and CAN transceiver driver: hardware objects, controller modes, PDU modes, filtering and configuration.">
 <link rel="icon" href="../../assets/img/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="../../assets/css/style.css?v=3fef518f4e">
+<link rel="stylesheet" href="../../assets/css/style.css?v=29232e0127">
 <script>try{var t=localStorage.getItem('ar-theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
 </head>
 <body data-root="../../" data-page="07">
@@ -76,14 +76,15 @@
   <rect class="mcal" x="320" y="52" width="70" height="34" rx="5"/><text class="c xs b" x="355" y="73">MB 0</text>
   <rect class="mcal" x="320" y="150" width="70" height="34" rx="5"/><text class="c xs b" x="355" y="171">MB 1</text>
   <g class="ln"><path d="M130,69 H178" marker-end="url(#arw)"/><path d="M130,127 H178" marker-end="url(#arw)"/><path d="M130,173 H178" marker-end="url(#arw)"/><path d="M130,219 H178" marker-end="url(#arw)"/><path d="M290,69 H318" marker-end="url(#arw)"/><path d="M290,167 H318" marker-end="url(#arw)"/></g>
-  <text class="xs" x="20" y="262">If HTH 1 is busy, CanIf stores the PDU (one buffer per PDU, newest overwrites)</text>
-  <text class="xs" x="20" y="276">and sends it from the TxConfirmation of the previous frame, ordered by CAN ID priority.</text>
+  <text class="xs" x="20" y="258">If HTH 1 is busy, CanIf buffers the PDU</text>
+  <text class="xs" x="20" y="271">(one buffer per PDU, newest overwrites) and sends</text>
+  <text class="xs" x="20" y="284">it from the next TxConfirmation, by CAN ID priority.</text>
   <!-- Rx -->
   <text class="c xs b" x="455" y="42">Mailbox</text><text class="c xs b" x="575" y="42">HRH</text><text class="c xs b" x="725" y="42">CanIf Rx PDUs</text>
   <rect class="mcal" x="420" y="52" width="70" height="34" rx="5"/><text class="c xs b" x="455" y="73">MB 8</text>
   <rect class="mcal" x="420" y="140" width="70" height="34" rx="5"/><text class="c xs b" x="455" y="161">MB 9..11</text>
   <rect class="ecua" x="520" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="575" y="67">HRH 0 · FullCAN</text><text class="c xs" x="575" y="80">ID 0x120 only</text>
-  <rect class="ecua" x="520" y="120" width="110" height="106" rx="5"/><text class="c xs b" x="575" y="140">HRH 1 · BasicCAN</text><text class="c xs" x="575" y="155">HW mask 0x7E0–0x7EF</text>
+  <rect class="ecua" x="520" y="120" width="110" height="106" rx="5"/><text class="c xs b" x="575" y="140">HRH 1 · BasicCAN</text><text class="c xs" x="575" y="155">mask 0x7E0–0x7EF</text>
   <rect class="hl" x="532" y="168" width="86" height="46" rx="4"/><text class="c xs b" x="575" y="186">SW filter</text><text class="c xs" x="575" y="200">+ DLC check</text>
   <rect class="svc" x="670" y="52" width="110" height="34" rx="5"/><text class="c xs b" x="725" y="67">Engine_Data</text><text class="c xs" x="725" y="80">0x120 → PduR</text>
   <rect class="svc" x="670" y="126" width="110" height="34" rx="5"/><text class="c xs b" x="725" y="141">Diag_Req</text><text class="c xs" x="725" y="154">0x7E0 → CanTp</text>
@@ -252,6 +253,6 @@ Std_ReturnType CanTrcv_ClearTrcvWufFlag(uint8 Transceiver);   /* selective wake-
 </div>
 <aside class="toc" id="toc"></aside>
 </div>
-<script src="../../assets/js/main.js?v=3fef518f4e"></script>
+<script src="../../assets/js/main.js?v=29232e0127"></script>
 </body>
 </html>
