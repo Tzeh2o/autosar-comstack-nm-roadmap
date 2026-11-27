@@ -49,6 +49,8 @@ tools/build_contents.py    regenerates the contents/schema lists in index.html
 2. Add the chapter to the `NAV` array at the top of `assets/js/main.js` (sidebar, pager, progress).
 3. Give every schema a `<figure class="figure" id="fig-N-M">` with `<figcaption><b>Figure N.M — Title.</b> …`.
 4. Run `python tools/build_contents.py` to refresh the index contents and list of schemas.
+   Run it again before every publish: it also stamps a version (`?v=…`) on the shared CSS/JS
+   references in every page, so visitors' browsers load the new navigation instead of a cached one.
 
 ## Disclaimer
 

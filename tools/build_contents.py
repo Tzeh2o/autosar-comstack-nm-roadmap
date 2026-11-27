@@ -1,13 +1,18 @@
-"""Regenerate the "Contents" and "List of schemas" sections of index.html.
+"""Regenerate the "Contents" and "List of schemas" sections of index.html,
+and stamp a cache-busting version on the shared CSS/JS in every page.
 
-Run from the repository root after adding or editing chapters:
+Run from the repository root after adding or editing chapters (and before publishing):
     python tools/build_contents.py
 
 It scans docs/<phase>/*.html for the <h1>, <meta description>, <h2 id> headings
 and <figure id="fig-..."> captions, then rewrites the blocks between the
 <!--CONTENTS:BEGIN/END--> and <!--FIGURES:BEGIN/END--> markers in index.html.
+It also rewrites every reference to assets/css/style.css and assets/js/main.js
+as "...?v=<hash of their content>", so browsers fetch new copies after a change
+instead of combining new pages with an old cached navigation script.
 Standard library only.
 """
+import hashlib
 import pathlib
 import re
 
@@ -84,5 +89,21 @@ def build():
     print(f"index.html updated: {len(fig_rows)} schemas listed")
 
 
+def stamp_assets():
+    assets = ["assets/css/style.css", "assets/js/main.js"]
+    digest = hashlib.sha256(b"".join((ROOT / a).read_bytes() for a in assets)).hexdigest()[:10]
+    pattern = re.compile(r'(assets/(?:css/style\.css|js/main\.js))(\?v=[0-9a-f]+)?"')
+    pages = [ROOT / "index.html"] + sorted((ROOT / "docs").rglob("*.html"))
+    changed = 0
+    for page in pages:
+        src = page.read_text(encoding="utf-8")
+        new = pattern.sub(lambda m: f'{m.group(1)}?v={digest}"', src)
+        if new != src:
+            page.write_text(new, encoding="utf-8")
+            changed += 1
+    print(f"asset version {digest} stamped in {changed} of {len(pages)} pages")
+
+
 if __name__ == "__main__":
     build()
+    stamp_assets()
